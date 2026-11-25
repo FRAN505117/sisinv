@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/vendor/autoload.php';
 
 use App\Controllers\AuthController;
+use App\Controllers\UsuariosController;
 use App\Core\Config;
 use App\Core\Router;
 use App\Helpers\Respuesta;
@@ -15,7 +16,7 @@ Config::cargar(__DIR__ . '/.env');
 header('X-Content-Type-Options: nosniff');
 
 $esProduccion = Config::get('APP_ENV', 'desarrollo') === 'produccion';
-ini_set('display_errors', $esProduccion ? '0' : '0');
+ini_set('display_errors', '0');
 
 set_exception_handler(function (Throwable $e) use ($esProduccion): void {
     error_log('[SisInv Error] ' . $e->getMessage() . ' en ' . $e->getFile() . ':' . $e->getLine());
@@ -27,9 +28,26 @@ Sesion::iniciar();
 
 $router = new Router();
 
-// Autenticación
+// Autenticación y contraseñas
 $router->post('/auth/login', [AuthController::class, 'login'], null, true);
 $router->post('/auth/logout', [AuthController::class, 'logout'], null, true);
+$router->post('/auth/olvide', [AuthController::class, 'olvide'], null, true);
+$router->post('/auth/restablecer', [AuthController::class, 'restablecer'], null, true);
+$router->post('/auth/cambiar', [AuthController::class, 'cambiar']);
 $router->get('/me', [AuthController::class, 'me']);
+
+// Usuarios, roles y permisos
+$router->get('/usuarios', [UsuariosController::class, 'listarUsuarios'], 'usuarios.admin');
+$router->post('/usuarios', [UsuariosController::class, 'crearUsuario'], 'usuarios.admin');
+$router->put('/usuarios/{id}', [UsuariosController::class, 'actualizarUsuario'], 'usuarios.admin');
+$router->delete('/usuarios/{id}', [UsuariosController::class, 'eliminarUsuario'], 'usuarios.admin');
+
+$router->get('/roles', [UsuariosController::class, 'listarRoles'], 'usuarios.admin');
+$router->post('/roles', [UsuariosController::class, 'crearRol'], 'usuarios.admin');
+$router->put('/roles/{id}', [UsuariosController::class, 'actualizarRol'], 'usuarios.admin');
+$router->delete('/roles/{id}', [UsuariosController::class, 'eliminarRol'], 'usuarios.admin');
+
+$router->get('/permisos', [UsuariosController::class, 'listarPermisos'], 'usuarios.admin');
+$router->put('/roles/{id}/permisos', [UsuariosController::class, 'guardarPermisosRol'], 'usuarios.admin');
 
 $router->despachar();
