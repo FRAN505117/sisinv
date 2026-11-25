@@ -1,0 +1,13 @@
+RewriteEngine On
+
+# Bloquear acceso directo a archivos sensibles
+<FilesMatch "^(\.env|\.env\.example|composer\.json|composer\.lock)$">
+    Require all denied
+</FilesMatch>
+
+RewriteRule ^vendor/ - [F,L]
+
+# Enviar rutas de la API a index.php
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [QSA,L]

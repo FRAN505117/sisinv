@@ -1,0 +1,37 @@
+name: Verificacion CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+jobs:
+  verificar-backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_mysql, mbstring, openssl, ftp, gd, zip, fileinfo, xml
+      - name: Validar composer.json
+        working-directory: api
+        run: composer validate --strict
+      - name: Revisar sintaxis PHP
+        run: find api -path api/vendor -prune -o -name "*.php" -exec php -l {} +
+
+  verificar-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+      - name: Instalar dependencias y compilar
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
