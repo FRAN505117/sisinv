@@ -1,7 +1,16 @@
+import { useEffect, useState } from 'react';
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
+import { api } from './api';
 import { AuthProvider, useAuth } from './auth';
-import Login from './paginas/Login';
+import Formulario from './componentes/Formulario';
+import Archivos from './paginas/Archivos';
+import Catalogos from './paginas/Catalogos';
 import Inicio from './paginas/Inicio';
+import Login from './paginas/Login';
+import Movimientos from './paginas/Movimientos';
+import Preferencias from './paginas/Preferencias';
+import Productos from './paginas/Productos';
+import Usuarios from './paginas/Usuarios';
 
 const MENU = [
   { ruta: '/', etiqueta: 'Inicio', icono: 'bi-house', permiso: null },
@@ -85,15 +94,67 @@ function ContenidoMenu({ onNavegar }) {
 
 function LayoutPrincipal({ children }) {
   const { usuario, preferencias, cerrarSesion } = useAuth();
+  const [prefsActivas, setPrefsActivas] = useState(preferencias || {});
+  const [modalClave, setModalClave] = useState(false);
+  const [claveActual, setClaveActual] = useState('');
+  const [claveNueva, setClaveNueva] = useState('');
+  const [claveConfirmar, setClaveConfirmar] = useState('');
+  const [errorClave, setErrorClave] = useState('');
+  const [guardandoClave, setGuardandoClave] = useState(false);
+
+  useEffect(() => {
+    if (preferencias) {
+      setPrefsActivas(preferencias);
+    }
+  }, [preferencias]);
+
+  useEffect(() => {
+    const manejarCambioPrefs = (ev) => {
+      if (ev.detail) {
+        setPrefsActivas(ev.detail);
+      }
+    };
+    window.addEventListener('sisinv:preferencias', manejarCambioPrefs);
+    return () => window.removeEventListener('sisinv:preferencias', manejarCambioPrefs);
+  }, []);
+
+  const abrirCambioClave = () => {
+    setClaveActual('');
+    setClaveNueva('');
+    setClaveConfirmar('');
+    setErrorClave('');
+    setModalClave(true);
+  };
+
+  const guardarCambioClave = async (e) => {
+    e.preventDefault();
+    setErrorClave('');
+    if (claveNueva !== claveConfirmar) {
+      setErrorClave('La nueva contraseña y su confirmación no coinciden');
+      return;
+    }
+
+    setGuardandoClave(true);
+    try {
+      const res = await api.post('/auth/cambiar', {
+        actual: claveActual,
+        nueva: claveNueva,
+      });
+      setModalClave(false);
+      alert(res.mensaje);
+    } catch (err) {
+      setErrorClave(err.message);
+    } finally {
+      setGuardandoClave(false);
+    }
+  };
 
   return (
     <div>
-      {/* Sidebar escritorio */}
       <aside className="sisinv-sidebar sisinv-sidebar-fija d-none d-lg-block">
         <ContenidoMenu />
       </aside>
 
-      {/* Offcanvas móvil */}
       <div
         className="offcanvas offcanvas-start sisinv-sidebar"
         tabIndex="-1"
@@ -129,15 +190,23 @@ function LayoutPrincipal({ children }) {
               <i className="bi bi-list" />
             </button>
             <span className="small text-muted">
-              Almacén activo: <strong>{preferencias?.ultimoalmacen || 'Todos'}</strong>
+              Almacén activo: <strong>{prefsActivas?.ultimoalmacen || 'Todos'}</strong>
             </span>
           </div>
 
-          <div className="d-flex align-items-center gap-3">
-            <span className="small">
+          <div className="d-flex align-items-center gap-2 flex-wrap">
+            <span className="small me-1">
               <strong>{usuario?.usuario}</strong>{' '}
               <span className="text-muted">({usuario?.rol})</span>
             </span>
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              onClick={abrirCambioClave}
+            >
+              <i className="bi bi-key me-1" />
+              Clave
+            </button>
             <button type="button" className="btn btn-outline-danger btn-sm" onClick={cerrarSesion}>
               <i className="bi bi-box-arrow-right me-1" />
               Salir
@@ -147,6 +216,55 @@ function LayoutPrincipal({ children }) {
 
         <main className="p-3 p-md-4 flex-grow-1">{children}</main>
       </div>
+
+      <Formulario
+        abierto={modalClave}
+        titulo="Cambiar mi contraseña"
+        onCerrar={() => setModalClave(false)}
+        onSubmit={guardarCambioClave}
+        enviando={guardandoClave}
+        error={errorClave}
+      >
+        <div className="mb-2">
+          <label htmlFor="c-actual" className="form-label small fw-semibold">
+            Contraseña actual
+          </label>
+          <input
+            id="c-actual"
+            type="password"
+            className="form-control form-control-sm"
+            value={claveActual}
+            onChange={(e) => setClaveActual(e.target.value)}
+            required
+          />
+        </div>
+        <div className="mb-2">
+          <label htmlFor="c-nueva" className="form-label small fw-semibold">
+            Nueva contraseña (mínimo 8 caracteres, letra y número)
+          </label>
+          <input
+            id="c-nueva"
+            type="password"
+            className="form-control form-control-sm"
+            value={claveNueva}
+            onChange={(e) => setClaveNueva(e.target.value)}
+            required
+          />
+        </div>
+        <div className="mb-1">
+          <label htmlFor="c-confirmar" className="form-label small fw-semibold">
+            Confirmar nueva contraseña
+          </label>
+          <input
+            id="c-confirmar"
+            type="password"
+            className="form-control form-control-sm"
+            value={claveConfirmar}
+            onChange={(e) => setClaveConfirmar(e.target.value)}
+            required
+          />
+        </div>
+      </Formulario>
     </div>
   );
 }
@@ -164,7 +282,8 @@ export default function App() {
     <AuthProvider>
       <HashRouter>
         <Routes>
-          <Route path="/login" element={<Login />} />
+          <Route path="/login" element={<Login modoInicial="login" />} />
+          <Route path="/restablecer" element={<Login modoInicial="restablecer" />} />
           <Route
             path="/"
             element={
@@ -177,7 +296,7 @@ export default function App() {
             path="/productos"
             element={
               <Envuelto permiso="productos.ver">
-                <ModuloPendiente titulo="Productos" fase="Fase 3" />
+                <Productos />
               </Envuelto>
             }
           />
@@ -185,7 +304,7 @@ export default function App() {
             path="/catalogos"
             element={
               <Envuelto permiso="catalogos.ver">
-                <ModuloPendiente titulo="Catálogos" fase="Fase 3" />
+                <Catalogos />
               </Envuelto>
             }
           />
@@ -193,7 +312,7 @@ export default function App() {
             path="/movimientos"
             element={
               <Envuelto permiso="movimientos.ver">
-                <ModuloPendiente titulo="Movimientos" fase="Fase 4" />
+                <Movimientos />
               </Envuelto>
             }
           />
@@ -201,7 +320,7 @@ export default function App() {
             path="/usuarios"
             element={
               <Envuelto permiso="usuarios.admin">
-                <ModuloPendiente titulo="Usuarios y roles" fase="Fase 2" />
+                <Usuarios />
               </Envuelto>
             }
           />
@@ -209,7 +328,7 @@ export default function App() {
             path="/archivos"
             element={
               <Envuelto permiso="archivos.gestionar">
-                <ModuloPendiente titulo="Archivos FTP" fase="Fase 5" />
+                <Archivos />
               </Envuelto>
             }
           />
@@ -225,7 +344,7 @@ export default function App() {
             path="/preferencias"
             element={
               <Envuelto permiso={null}>
-                <ModuloPendiente titulo="Preferencias y cookies" fase="Fase 5" />
+                <Preferencias />
               </Envuelto>
             }
           />
