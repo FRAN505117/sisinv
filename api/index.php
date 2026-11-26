@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once __DIR__ . '/vendor/autoload.php';
 
 use App\Controllers\AuthController;
+use App\Controllers\CatalogosController;
 use App\Controllers\UsuariosController;
 use App\Core\Config;
 use App\Core\Router;
@@ -49,5 +50,28 @@ $router->delete('/roles/{id}', [UsuariosController::class, 'eliminarRol'], 'usua
 
 $router->get('/permisos', [UsuariosController::class, 'listarPermisos'], 'usuarios.admin');
 $router->put('/roles/{id}/permisos', [UsuariosController::class, 'guardarPermisosRol'], 'usuarios.admin');
+
+// Catálogos: categorías, almacenes y proveedores
+$router->get('/categorias', [CatalogosController::class, 'listarCategorias'], 'catalogos.ver');
+$router->post('/categorias', [CatalogosController::class, 'crearCategoria'], 'catalogos.editar');
+$router->put('/categorias/{id}', [CatalogosController::class, 'actualizarCategoria'], 'catalogos.editar');
+$router->delete('/categorias/{id}', [CatalogosController::class, 'eliminarCategoria'], 'catalogos.editar');
+
+$router->get('/almacenes', [CatalogosController::class, 'listarAlmacenes'], 'catalogos.ver');
+$router->post('/almacenes', [CatalogosController::class, 'crearAlmacen'], 'catalogos.editar');
+$router->put('/almacenes/{id}', [CatalogosController::class, 'actualizarAlmacen'], 'catalogos.editar');
+$router->delete('/almacenes/{id}', [CatalogosController::class, 'eliminarAlmacen'], 'catalogos.editar');
+
+$router->get('/proveedores', [CatalogosController::class, 'listarProveedores'], 'catalogos.ver');
+$router->post('/proveedores', [CatalogosController::class, 'crearProveedor'], 'catalogos.editar');
+$router->put('/proveedores/{id}', [CatalogosController::class, 'actualizarProveedor'], 'catalogos.editar');
+$router->delete('/proveedores/{id}', [CatalogosController::class, 'eliminarProveedor'], 'catalogos.editar');
+
+// Productos y existencias
+$router->get('/productos', [CatalogosController::class, 'listarProductos'], 'productos.ver');
+$router->post('/productos', [CatalogosController::class, 'crearProducto'], 'productos.editar');
+$router->put('/productos/{id}', [CatalogosController::class, 'actualizarProducto'], 'productos.editar');
+$router->delete('/productos/{id}', [CatalogosController::class, 'eliminarProducto'], 'productos.editar');
+$router->get('/productos/{id}/existencias', [CatalogosController::class, 'existenciasProducto'], 'productos.ver');
 
 $router->despachar();

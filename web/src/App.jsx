@@ -3,8 +3,10 @@ import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { api } from './api';
 import { AuthProvider, useAuth } from './auth';
 import Formulario from './componentes/Formulario';
+import Catalogos from './paginas/Catalogos';
 import Inicio from './paginas/Inicio';
 import Login from './paginas/Login';
+import Productos from './paginas/Productos';
 import Usuarios from './paginas/Usuarios';
 
 const MENU = [
@@ -274,7 +276,7 @@ export default function App() {
             path="/productos"
             element={
               <Envuelto permiso="productos.ver">
-                <ModuloPendiente titulo="Productos" fase="Fase 3" />
+                <Productos />
               </Envuelto>
             }
           />
@@ -282,7 +284,7 @@ export default function App() {
             path="/catalogos"
             element={
               <Envuelto permiso="catalogos.ver">
-                <ModuloPendiente titulo="Catálogos" fase="Fase 3" />
+                <Catalogos />
               </Envuelto>
             }
           />
