@@ -6,6 +6,7 @@ require_once __DIR__ . '/vendor/autoload.php';
 
 use App\Controllers\AuthController;
 use App\Controllers\CatalogosController;
+use App\Controllers\MovimientosController;
 use App\Controllers\UsuariosController;
 use App\Core\Config;
 use App\Core\Router;
@@ -73,5 +74,10 @@ $router->post('/productos', [CatalogosController::class, 'crearProducto'], 'prod
 $router->put('/productos/{id}', [CatalogosController::class, 'actualizarProducto'], 'productos.editar');
 $router->delete('/productos/{id}', [CatalogosController::class, 'eliminarProducto'], 'productos.editar');
 $router->get('/productos/{id}/existencias', [CatalogosController::class, 'existenciasProducto'], 'productos.ver');
+
+// Movimientos transaccionales
+$router->get('/movimientos', [MovimientosController::class, 'listar'], 'movimientos.ver');
+$router->get('/movimientos/{id}', [MovimientosController::class, 'detalle'], 'movimientos.ver');
+$router->post('/movimientos', [MovimientosController::class, 'crear'], 'movimientos.crear');
 
 $router->despachar();
