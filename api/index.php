@@ -9,6 +9,7 @@ use App\Controllers\CatalogosController;
 use App\Controllers\FtpController;
 use App\Controllers\MovimientosController;
 use App\Controllers\PreferenciasController;
+use App\Controllers\ReportesController;
 use App\Controllers\UsuariosController;
 use App\Core\Config;
 use App\Core\Router;
@@ -39,6 +40,9 @@ $router->post('/auth/olvide', [AuthController::class, 'olvide'], null, true);
 $router->post('/auth/restablecer', [AuthController::class, 'restablecer'], null, true);
 $router->post('/auth/cambiar', [AuthController::class, 'cambiar']);
 $router->get('/me', [AuthController::class, 'me']);
+
+// Dashboard ejecutivo
+$router->get('/dashboard', [ReportesController::class, 'dashboard']);
 
 // Preferencias y gestión integral de cookies
 $router->get('/preferencias', [PreferenciasController::class, 'obtener']);
@@ -95,5 +99,9 @@ $router->post('/ftp/subir', [FtpController::class, 'subir'], 'archivos.gestionar
 $router->get('/ftp/descargar', [FtpController::class, 'descargar'], 'archivos.gestionar');
 $router->put('/ftp/renombrar', [FtpController::class, 'renombrar'], 'archivos.gestionar');
 $router->delete('/ftp/eliminar', [FtpController::class, 'eliminar'], 'archivos.gestionar');
+
+// Reportes y exportación PDF / Excel
+$router->get('/reportes/datos', [ReportesController::class, 'datos'], 'reportes.ver');
+$router->get('/reportes/exportar', [ReportesController::class, 'exportar'], 'reportes.ver');
 
 $router->despachar();
