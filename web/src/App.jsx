@@ -1,12 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HashRouter, NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { api } from './api';
 import { AuthProvider, useAuth } from './auth';
 import Formulario from './componentes/Formulario';
+import Archivos from './paginas/Archivos';
 import Catalogos from './paginas/Catalogos';
 import Inicio from './paginas/Inicio';
 import Login from './paginas/Login';
 import Movimientos from './paginas/Movimientos';
+import Preferencias from './paginas/Preferencias';
 import Productos from './paginas/Productos';
 import Usuarios from './paginas/Usuarios';
 
@@ -92,12 +94,29 @@ function ContenidoMenu({ onNavegar }) {
 
 function LayoutPrincipal({ children }) {
   const { usuario, preferencias, cerrarSesion } = useAuth();
+  const [prefsActivas, setPrefsActivas] = useState(preferencias || {});
   const [modalClave, setModalClave] = useState(false);
   const [claveActual, setClaveActual] = useState('');
   const [claveNueva, setClaveNueva] = useState('');
   const [claveConfirmar, setClaveConfirmar] = useState('');
   const [errorClave, setErrorClave] = useState('');
   const [guardandoClave, setGuardandoClave] = useState(false);
+
+  useEffect(() => {
+    if (preferencias) {
+      setPrefsActivas(preferencias);
+    }
+  }, [preferencias]);
+
+  useEffect(() => {
+    const manejarCambioPrefs = (ev) => {
+      if (ev.detail) {
+        setPrefsActivas(ev.detail);
+      }
+    };
+    window.addEventListener('sisinv:preferencias', manejarCambioPrefs);
+    return () => window.removeEventListener('sisinv:preferencias', manejarCambioPrefs);
+  }, []);
 
   const abrirCambioClave = () => {
     setClaveActual('');
@@ -171,7 +190,7 @@ function LayoutPrincipal({ children }) {
               <i className="bi bi-list" />
             </button>
             <span className="small text-muted">
-              Almacén activo: <strong>{preferencias?.ultimoalmacen || 'Todos'}</strong>
+              Almacén activo: <strong>{prefsActivas?.ultimoalmacen || 'Todos'}</strong>
             </span>
           </div>
 
@@ -309,7 +328,7 @@ export default function App() {
             path="/archivos"
             element={
               <Envuelto permiso="archivos.gestionar">
-                <ModuloPendiente titulo="Archivos FTP" fase="Fase 5" />
+                <Archivos />
               </Envuelto>
             }
           />
@@ -325,7 +344,7 @@ export default function App() {
             path="/preferencias"
             element={
               <Envuelto permiso={null}>
-                <ModuloPendiente titulo="Preferencias y cookies" fase="Fase 5" />
+                <Preferencias />
               </Envuelto>
             }
           />
