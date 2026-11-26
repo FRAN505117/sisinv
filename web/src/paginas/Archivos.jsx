@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../api';
+import EncabezadoVista from '../componentes/EncabezadoVista';
 import Formulario from '../componentes/Formulario';
 import Tabla from '../componentes/Tabla';
 
@@ -252,7 +253,7 @@ export default function Archivos() {
       titulo: 'Tipo',
       render: (item) =>
         item.tipo === 'carpeta' ? (
-          <span className="badge text-bg-light border text-dark">Carpeta</span>
+          <span className="sisinv-badge sisinv-badge-neutro">Carpeta</span>
         ) : (
           <span className="text-uppercase small text-muted">{item.extension || 'Archivo'}</span>
         ),
@@ -271,55 +272,53 @@ export default function Archivos() {
 
   return (
     <div>
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-          <h1 className="h4 fw-bold mb-1">Archivos y evidencias FTP</h1>
-          <p className="text-muted small mb-0">
-            Almacenamiento remoto de comprobantes, facturas y respaldos en FileZilla Server
-          </p>
-        </div>
-
-        <div className="d-flex flex-wrap gap-2">
-          <input
-            ref={inputArchivoRef}
-            type="file"
-            className="d-none"
-            onChange={manejarSubidaArchivo}
-          />
-          <button
-            type="button"
-            className="btn btn-primary btn-sm"
-            disabled={subiendo || estadoFtp?.conectado === false}
-            onClick={() => inputArchivoRef.current?.click()}
-          >
-            <i className="bi bi-cloud-upload me-1" />
-            {subiendo ? 'Subiendo...' : 'Subir archivo'}
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline-secondary btn-sm"
-            disabled={estadoFtp?.conectado === false}
-            onClick={abrirNuevaCarpeta}
-          >
-            <i className="bi bi-folder-plus me-1" />
-            Nueva carpeta
-          </button>
-          <button
-            type="button"
-            className="btn btn-outline-secondary btn-sm"
-            title="Actualizar lista"
-            onClick={() => cargarDirectorio(rutaActual)}
-          >
-            <i className="bi bi-arrow-clockwise" />
-          </button>
-        </div>
-      </div>
+      <EncabezadoVista
+        titulo="Archivos y evidencias FTP"
+        descripcion="Almacenamiento remoto de comprobantes, facturas y respaldos en FileZilla Server"
+        acciones={
+          <>
+            <input
+              ref={inputArchivoRef}
+              type="file"
+              className="d-none"
+              onChange={manejarSubidaArchivo}
+            />
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              disabled={subiendo || estadoFtp?.conectado === false}
+              onClick={() => inputArchivoRef.current?.click()}
+            >
+              <i className="bi bi-cloud-upload me-1" aria-hidden="true" />
+              {subiendo ? 'Subiendo...' : 'Subir archivo'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              disabled={estadoFtp?.conectado === false}
+              onClick={abrirNuevaCarpeta}
+            >
+              <i className="bi bi-folder-plus me-1" aria-hidden="true" />
+              Nueva carpeta
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline-secondary btn-sm"
+              title="Actualizar lista"
+              aria-label="Actualizar lista"
+              onClick={() => cargarDirectorio(rutaActual)}
+            >
+              <i className="bi bi-arrow-clockwise" aria-hidden="true" />
+            </button>
+          </>
+        }
+      />
 
       {estadoFtp && (
         <div
-          className={`alert ${
-            estadoFtp.conectado ? 'alert-light border' : 'alert-warning'
-          } py-2 small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3`}
+          className={`${
+            estadoFtp.conectado ? 'sisinv-estado-ftp px-3 py-2' : 'alert alert-warning py-2'
+          } small d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3`}
         >
           {estadoFtp.conectado ? (
             <span>

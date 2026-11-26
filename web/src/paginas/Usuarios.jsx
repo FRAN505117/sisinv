@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import EncabezadoVista from '../componentes/EncabezadoVista';
 import Formulario from '../componentes/Formulario';
 import Tabla from '../componentes/Tabla';
 
@@ -223,35 +224,32 @@ export default function Usuarios() {
       titulo: 'Estado',
       render: (u) =>
         u.activo === 1 ? (
-          <span className="badge text-bg-success">Activo</span>
+          <span className="sisinv-badge sisinv-badge-exito">Activo</span>
         ) : (
-          <span className="badge text-bg-secondary">Inactivo</span>
+          <span className="sisinv-badge sisinv-badge-neutro">Inactivo</span>
         ),
     },
   ];
 
   return (
     <div>
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-          <h1 className="h4 fw-bold mb-1">Usuarios y roles</h1>
-          <p className="text-muted small mb-0">
-            Administración de cuentas, roles y matriz de permisos del sistema
-          </p>
-        </div>
-
-        {pestana === 'usuarios' ? (
-          <button type="button" className="btn btn-primary btn-sm" onClick={abrirNuevoUsuario}>
-            <i className="bi bi-plus-lg me-1" />
-            Nuevo usuario
-          </button>
-        ) : (
-          <button type="button" className="btn btn-primary btn-sm" onClick={abrirNuevoRol}>
-            <i className="bi bi-plus-lg me-1" />
-            Nuevo rol
-          </button>
-        )}
-      </div>
+      <EncabezadoVista
+        titulo="Usuarios y roles"
+        descripcion="Administración de cuentas, roles y matriz de permisos del sistema"
+        acciones={
+          pestana === 'usuarios' ? (
+            <button type="button" className="btn btn-primary btn-sm" onClick={abrirNuevoUsuario}>
+              <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+              Nuevo usuario
+            </button>
+          ) : (
+            <button type="button" className="btn btn-primary btn-sm" onClick={abrirNuevoRol}>
+              <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+              Nuevo rol
+            </button>
+          )
+        }
+      />
 
       {mensaje && (
         <div className="alert alert-success py-2 small d-flex justify-content-between align-items-center">
@@ -320,7 +318,7 @@ export default function Usuarios() {
             <div className="alert alert-danger m-3 py-2 small">{errorCarga}</div>
           ) : (
             <table className="table table-sm table-bordered align-middle mb-0">
-              <thead className="table-light">
+              <thead>
                 <tr>
                   <th style={{ minWidth: '240px' }}>Permiso</th>
                   {roles.map((r) => (
@@ -377,7 +375,7 @@ export default function Usuarios() {
                   </tr>
                 ))}
               </tbody>
-              <tfoot className="table-light">
+              <tfoot>
                 <tr>
                   <td className="small text-muted">Guardar cambios por rol</td>
                   {roles.map((r) => (

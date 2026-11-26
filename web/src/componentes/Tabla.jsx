@@ -9,7 +9,8 @@ export default function Tabla({
 }) {
   if (cargando) {
     return (
-      <div className="sisinv-card p-4 text-center text-muted small">
+      <div className="sisinv-card p-4 text-center text-muted small" role="status">
+        <span className="spinner-border spinner-border-sm me-2" aria-hidden="true" />
         Cargando datos...
       </div>
     );
@@ -17,8 +18,9 @@ export default function Tabla({
 
   if (error) {
     return (
-      <div className="alert alert-danger py-2 small mb-0" role="alert">
-        {error}
+      <div className="alert alert-danger py-2 px-3 small mb-0 d-flex align-items-center gap-2" role="alert">
+        <i className="bi bi-exclamation-circle" aria-hidden="true" />
+        <span>{error}</span>
       </div>
     );
   }
@@ -34,7 +36,7 @@ export default function Tabla({
   return (
     <div className="sisinv-card table-responsive">
       <table className="table table-sm table-hover align-middle mb-0">
-        <thead className="table-light">
+        <thead>
           <tr>
             {columnas.map((col) => (
               <th key={col.campo} className={col.clase || ''}>
