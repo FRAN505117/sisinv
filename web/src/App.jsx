@@ -6,6 +6,7 @@ import Formulario from './componentes/Formulario';
 import Catalogos from './paginas/Catalogos';
 import Inicio from './paginas/Inicio';
 import Login from './paginas/Login';
+import Movimientos from './paginas/Movimientos';
 import Productos from './paginas/Productos';
 import Usuarios from './paginas/Usuarios';
 
@@ -292,7 +293,7 @@ export default function App() {
             path="/movimientos"
             element={
               <Envuelto permiso="movimientos.ver">
-                <ModuloPendiente titulo="Movimientos" fase="Fase 4" />
+                <Movimientos />
               </Envuelto>
             }
           />
