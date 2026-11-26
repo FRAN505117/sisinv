@@ -6,7 +6,9 @@ require_once __DIR__ . '/vendor/autoload.php';
 
 use App\Controllers\AuthController;
 use App\Controllers\CatalogosController;
+use App\Controllers\FtpController;
 use App\Controllers\MovimientosController;
+use App\Controllers\PreferenciasController;
 use App\Controllers\UsuariosController;
 use App\Core\Config;
 use App\Core\Router;
@@ -37,6 +39,11 @@ $router->post('/auth/olvide', [AuthController::class, 'olvide'], null, true);
 $router->post('/auth/restablecer', [AuthController::class, 'restablecer'], null, true);
 $router->post('/auth/cambiar', [AuthController::class, 'cambiar']);
 $router->get('/me', [AuthController::class, 'me']);
+
+// Preferencias y gestión integral de cookies
+$router->get('/preferencias', [PreferenciasController::class, 'obtener']);
+$router->post('/preferencias', [PreferenciasController::class, 'guardar']);
+$router->delete('/preferencias', [PreferenciasController::class, 'restablecer']);
 
 // Usuarios, roles y permisos
 $router->get('/usuarios', [UsuariosController::class, 'listarUsuarios'], 'usuarios.admin');
@@ -79,5 +86,14 @@ $router->get('/productos/{id}/existencias', [CatalogosController::class, 'existe
 $router->get('/movimientos', [MovimientosController::class, 'listar'], 'movimientos.ver');
 $router->get('/movimientos/{id}', [MovimientosController::class, 'detalle'], 'movimientos.ver');
 $router->post('/movimientos', [MovimientosController::class, 'crear'], 'movimientos.crear');
+
+// Explorador y evidencias FTP (FileZilla Server)
+$router->get('/ftp/estado', [FtpController::class, 'estado'], 'archivos.gestionar');
+$router->get('/ftp/listar', [FtpController::class, 'listar'], 'archivos.gestionar');
+$router->post('/ftp/carpeta', [FtpController::class, 'crearCarpeta'], 'archivos.gestionar');
+$router->post('/ftp/subir', [FtpController::class, 'subir'], 'archivos.gestionar');
+$router->get('/ftp/descargar', [FtpController::class, 'descargar'], 'archivos.gestionar');
+$router->put('/ftp/renombrar', [FtpController::class, 'renombrar'], 'archivos.gestionar');
+$router->delete('/ftp/eliminar', [FtpController::class, 'eliminar'], 'archivos.gestionar');
 
 $router->despachar();
