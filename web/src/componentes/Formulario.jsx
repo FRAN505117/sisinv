@@ -43,8 +43,8 @@ export default function Formulario({
         <div className={`modal-dialog modal-dialog-centered ${ancho}`}>
           <div className="modal-content">
             <form onSubmit={onSubmit}>
-              <div className="modal-header py-2">
-                <h2 className="modal-title h6 fw-bold">{titulo}</h2>
+              <div className="modal-header py-3 px-3 px-sm-4">
+                <h2 className="modal-title h6 fw-bold mb-0">{titulo}</h2>
                 <button
                   type="button"
                   className="btn-close"
@@ -53,15 +53,16 @@ export default function Formulario({
                   onClick={onCerrar}
                 />
               </div>
-              <div className="modal-body">
+              <div className="modal-body p-3 p-sm-4">
                 {error && (
-                  <div className="alert alert-danger py-2 small" role="alert">
-                    {error}
+                  <div className="alert alert-danger py-2 px-3 small d-flex align-items-center gap-2" role="alert">
+                    <i className="bi bi-exclamation-triangle-fill" aria-hidden="true" />
+                    <span>{error}</span>
                   </div>
                 )}
                 {children}
               </div>
-              <div className="modal-footer py-2">
+              <div className="modal-footer py-2 px-3 px-sm-4">
                 <button
                   type="button"
                   className="btn btn-outline-secondary btn-sm"

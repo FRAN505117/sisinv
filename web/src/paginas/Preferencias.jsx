@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import EncabezadoVista from '../componentes/EncabezadoVista';
 
 export default function Preferencias() {
   const { preferencias } = useAuth();
@@ -105,12 +106,10 @@ export default function Preferencias() {
 
   return (
     <div>
-      <div className="mb-3">
-        <h1 className="h4 fw-bold mb-1">Preferencias y gestión de cookies</h1>
-        <p className="text-muted small mb-0">
-          Personalización persistente mediante cookies HTTP emitidas por el servidor PHP (vigencia de 30 días)
-        </p>
-      </div>
+      <EncabezadoVista
+        titulo="Preferencias y gestión de cookies"
+        descripcion="Personalización persistente mediante cookies HTTP emitidas por el servidor PHP (vigencia de 30 días)"
+      />
 
       {mensaje && (
         <div className="alert alert-success py-2 small d-flex justify-content-between align-items-center">
@@ -229,7 +228,7 @@ export default function Preferencias() {
 
             <div className="table-responsive mb-3">
               <table className="table table-sm table-bordered align-middle mb-0 small">
-                <thead className="table-light">
+                <thead>
                   <tr>
                     <th>Cookie</th>
                     <th>Valor</th>
@@ -249,9 +248,9 @@ export default function Preferencias() {
                       <td className="fw-semibold">{c.valor}</td>
                       <td>
                         {c.activa ? (
-                          <span className="badge text-bg-success">Persistida</span>
+                          <span className="sisinv-badge sisinv-badge-exito">Persistida</span>
                         ) : (
-                          <span className="badge text-bg-secondary">Por defecto</span>
+                          <span className="sisinv-badge sisinv-badge-neutro">Por defecto</span>
                         )}
                       </td>
                       <td className="text-muted">{c.expiracion}</td>
@@ -261,7 +260,7 @@ export default function Preferencias() {
               </table>
             </div>
 
-            <div className="bg-light border rounded p-2 small">
+            <div className="sisinv-subfila p-2 small">
               <div className="fw-semibold mb-1">Lectura directa de <code>document.cookie</code>:</div>
               <code className="text-break">{cookieNavegador}</code>
             </div>
