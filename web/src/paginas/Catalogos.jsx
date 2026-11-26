@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import EncabezadoVista from '../componentes/EncabezadoVista';
 import Formulario from '../componentes/Formulario';
 import Tabla from '../componentes/Tabla';
 
@@ -253,9 +254,9 @@ export default function Catalogos() {
       titulo: 'Estado',
       render: (a) =>
         a.activo === 1 ? (
-          <span className="badge text-bg-success">Activo</span>
+          <span className="sisinv-badge sisinv-badge-exito">Activo</span>
         ) : (
-          <span className="badge text-bg-secondary">Inactivo</span>
+          <span className="sisinv-badge sisinv-badge-neutro">Inactivo</span>
         ),
     },
   ];
@@ -282,9 +283,9 @@ export default function Catalogos() {
       titulo: 'Estado',
       render: (pr) =>
         pr.activo === 1 ? (
-          <span className="badge text-bg-success">Activo</span>
+          <span className="sisinv-badge sisinv-badge-exito">Activo</span>
         ) : (
-          <span className="badge text-bg-secondary">Inactivo</span>
+          <span className="sisinv-badge sisinv-badge-neutro">Inactivo</span>
         ),
     },
   ];
@@ -304,21 +305,18 @@ export default function Catalogos() {
 
   return (
     <div>
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-          <h1 className="h4 fw-bold mb-1">Catálogos operativos</h1>
-          <p className="text-muted small mb-0">
-            Categorías de productos, almacenes físicos y proveedores
-          </p>
-        </div>
-
-        {puedeEditar && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={abrirNuevoActual}>
-            <i className="bi bi-plus-lg me-1" />
-            {textoBotonNuevo}
-          </button>
-        )}
-      </div>
+      <EncabezadoVista
+        titulo="Catálogos operativos"
+        descripcion="Categorías de productos, almacenes físicos y proveedores"
+        acciones={
+          puedeEditar ? (
+            <button type="button" className="btn btn-primary btn-sm" onClick={abrirNuevoActual}>
+              <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+              {textoBotonNuevo}
+            </button>
+          ) : null
+        }
+      />
 
       {mensaje && (
         <div className="alert alert-success py-2 small d-flex justify-content-between align-items-center">

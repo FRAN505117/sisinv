@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import EncabezadoVista from '../componentes/EncabezadoVista';
 import Formulario from '../componentes/Formulario';
 import Tabla from '../componentes/Tabla';
 
@@ -21,12 +22,12 @@ function formatoCantidad(valor) {
 
 function BadgeTipo({ tipo }) {
   if (tipo === 'entrada') {
-    return <span className="badge text-bg-success">Entrada</span>;
+    return <span className="sisinv-badge sisinv-badge-exito">Entrada</span>;
   }
   if (tipo === 'salida') {
-    return <span className="badge text-bg-danger">Salida</span>;
+    return <span className="sisinv-badge sisinv-badge-peligro">Salida</span>;
   }
-  return <span className="badge text-bg-warning">Transferencia</span>;
+  return <span className="sisinv-badge sisinv-badge-aviso">Transferencia</span>;
 }
 
 export default function Movimientos() {
@@ -338,21 +339,18 @@ export default function Movimientos() {
 
   return (
     <div>
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-          <h1 className="h4 fw-bold mb-1">Movimientos de inventario</h1>
-          <p className="text-muted small mb-0">
-            Entradas, salidas y transferencias entre almacenes ({total} movimientos)
-          </p>
-        </div>
-
-        {puedeCrear && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={abrirNuevoMovimiento}>
-            <i className="bi bi-plus-lg me-1" />
-            Nuevo movimiento
-          </button>
-        )}
-      </div>
+      <EncabezadoVista
+        titulo="Movimientos de inventario"
+        descripcion={`Entradas, salidas y transferencias entre almacenes (${total} movimientos)`}
+        acciones={
+          puedeCrear ? (
+            <button type="button" className="btn btn-primary btn-sm" onClick={abrirNuevoMovimiento}>
+              <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+              Nuevo movimiento
+            </button>
+          ) : null
+        }
+      />
 
       {mensaje && (
         <div className="alert alert-success py-2 small d-flex justify-content-between align-items-center">
@@ -643,7 +641,7 @@ export default function Movimientos() {
 
         <div className="table-responsive border rounded mb-2">
           <table className="table table-sm align-middle mb-0">
-            <thead className="table-light">
+            <thead>
               <tr>
                 <th>Producto</th>
                 <th style={{ width: '130px' }}>Cantidad</th>
@@ -705,7 +703,7 @@ export default function Movimientos() {
                 );
               })}
             </tbody>
-            <tfoot className="table-light">
+            <tfoot>
               <tr>
                 <td colSpan="3" className="text-end small fw-semibold">
                   Importe total a costo vigente:
@@ -794,7 +792,7 @@ export default function Movimientos() {
 
                       <div className="table-responsive">
                         <table className="table table-sm table-bordered align-middle mb-0">
-                          <thead className="table-light">
+                          <thead>
                             <tr>
                               <th>Producto</th>
                               <th className="text-end">Cantidad</th>
@@ -818,7 +816,7 @@ export default function Movimientos() {
                               </tr>
                             ))}
                           </tbody>
-                          <tfoot className="table-light">
+                          <tfoot>
                             <tr>
                               <th colSpan="3" className="text-end">Total del movimiento</th>
                               <th className="text-end">

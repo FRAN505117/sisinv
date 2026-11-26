@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import PortadaAmanecer from '../componentes/PortadaAmanecer';
 
 function formatoMoneda(valor) {
   return Number(valor || 0).toLocaleString('es-MX', {
@@ -53,41 +54,49 @@ export default function Inicio() {
   const ultimos = datos?.ultimosmovimientos || [];
   const topProductos = datos?.topproductos || [];
 
+  const tieneAccesos =
+    puede('movimientos.crear') || puede('productos.ver') || puede('reportes.ver');
+
   return (
     <div>
-      {/* Encabezado y accesos rápidos */}
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-          <h1 className="h4 fw-bold mb-1">Panel general de inventario</h1>
-          <p className="text-muted small mb-0">
-            Bienvenido, <strong>{usuario?.nombre || usuario?.usuario}</strong> · Rol:{' '}
-            <span className="badge text-bg-dark">{usuario?.rol}</span>
-          </p>
-        </div>
+      {/* Portada ilustrada con titular y saludo */}
+      <PortadaAmanecer
+        nombreUsuario={usuario?.nombre || usuario?.usuario}
+        rol={usuario?.rol}
+      />
 
-        <div className="d-flex flex-wrap gap-2">
-          {puede('movimientos.crear') && (
-            <Link to="/movimientos" className="btn btn-primary btn-sm">
-              <i className="bi bi-arrow-left-right me-1" />
-              Movimientos
-            </Link>
-          )}
-          {puede('productos.ver') && (
-            <Link to="/productos" className="btn btn-outline-secondary btn-sm">
-              <i className="bi bi-box-seam me-1" />
-              Productos
-            </Link>
-          )}
-          {puede('reportes.ver') && (
-            <Link to="/reportes" className="btn btn-outline-secondary btn-sm">
-              <i className="bi bi-file-earmark-bar-graph me-1" />
-              Reportes
-            </Link>
-          )}
+      {/* Accesos principales visibles sin scroll debajo de la ilustración */}
+      {tieneAccesos && (
+        <div className="sisinv-barra-accesos mb-3">
+          <span className="small fw-semibold text-muted">Accesos rápidos</span>
+          <div className="d-flex flex-wrap gap-2">
+            {puede('movimientos.crear') && (
+              <Link to="/movimientos" className="btn btn-primary btn-sm">
+                <i className="bi bi-arrow-left-right me-1" aria-hidden="true" />
+                Movimientos
+              </Link>
+            )}
+            {puede('productos.ver') && (
+              <Link to="/productos" className="btn btn-outline-secondary btn-sm">
+                <i className="bi bi-box-seam me-1" aria-hidden="true" />
+                Productos
+              </Link>
+            )}
+            {puede('reportes.ver') && (
+              <Link to="/reportes" className="btn btn-outline-secondary btn-sm">
+                <i className="bi bi-file-earmark-bar-graph me-1" aria-hidden="true" />
+                Reportes
+              </Link>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
-      {error && <div className="alert alert-danger py-2 small">{error}</div>}
+      {error && (
+        <div className="alert alert-danger py-2 small" role="alert">
+          {error}
+        </div>
+      )}
 
       {/* Tarjetas KPI */}
       <div className="row g-3 mb-3">
@@ -100,8 +109,8 @@ export default function Inicio() {
               </div>
             ) : (
               <>
-                <div className="fs-4 fw-bold">{kpis.productosactivos ?? 0}</div>
-                <div className="small text-muted">
+                <div className="fs-4 fw-bold sisinv-tabular">{kpis.productosactivos ?? 0}</div>
+                <div className="small text-muted sisinv-tabular">
                   {formatoCantidad(kpis.totalunidades)} unidades en almacenes activos
                 </div>
               </>
@@ -118,7 +127,7 @@ export default function Inicio() {
               </div>
             ) : (
               <>
-                <div className="fs-4 fw-bold">{formatoMoneda(kpis.valorcosto)}</div>
+                <div className="fs-4 fw-bold sisinv-tabular">{formatoMoneda(kpis.valorcosto)}</div>
                 <div className="small text-muted">Capital invertido en existencias</div>
               </>
             )}
@@ -134,8 +143,10 @@ export default function Inicio() {
               </div>
             ) : (
               <>
-                <div className="fs-4 fw-bold text-success">{formatoMoneda(kpis.valorprecio)}</div>
-                <div className="small text-muted">
+                <div className="fs-4 fw-bold text-success sisinv-tabular">
+                  {formatoMoneda(kpis.valorprecio)}
+                </div>
+                <div className="small text-muted sisinv-tabular">
                   Margen est.: {formatoMoneda(kpis.utilidadpotencial)}
                 </div>
               </>
@@ -153,7 +164,7 @@ export default function Inicio() {
             ) : (
               <>
                 <div
-                  className={`fs-4 fw-bold ${
+                  className={`fs-4 fw-bold sisinv-tabular ${
                     (kpis.alertasbajostock || 0) > 0 ? 'text-danger' : 'text-success'
                   }`}
                 >
@@ -177,37 +188,48 @@ export default function Inicio() {
             <h2 className="h6 fw-bold mb-3">Actividad del mes en curso</h2>
 
             <div className="d-flex flex-column gap-2 small">
-              <div className="border rounded p-2 d-flex justify-content-between align-items-center">
+              <div className="sisinv-subfila p-2 d-flex justify-content-between align-items-center gap-2">
                 <div>
-                  <span className="badge text-bg-success me-2">Entradas</span>
-                  <strong>{resumenMes.entrada?.movimientos ?? 0}</strong> mov.
-                  <div className="text-muted">
+                  <span className="sisinv-badge sisinv-badge-exito me-2">Entradas</span>
+                  <strong className="sisinv-tabular">{resumenMes.entrada?.movimientos ?? 0}</strong>{' '}
+                  mov.
+                  <div className="text-muted sisinv-tabular mt-1">
                     {formatoCantidad(resumenMes.entrada?.unidades)} unidades ingresadas
                   </div>
                 </div>
-                <div className="fw-bold">{formatoMoneda(resumenMes.entrada?.costo)}</div>
+                <div className="fw-bold sisinv-tabular text-nowrap">
+                  {formatoMoneda(resumenMes.entrada?.costo)}
+                </div>
               </div>
 
-              <div className="border rounded p-2 d-flex justify-content-between align-items-center">
+              <div className="sisinv-subfila p-2 d-flex justify-content-between align-items-center gap-2">
                 <div>
-                  <span className="badge text-bg-danger me-2">Salidas</span>
-                  <strong>{resumenMes.salida?.movimientos ?? 0}</strong> mov.
-                  <div className="text-muted">
+                  <span className="sisinv-badge sisinv-badge-peligro me-2">Salidas</span>
+                  <strong className="sisinv-tabular">{resumenMes.salida?.movimientos ?? 0}</strong>{' '}
+                  mov.
+                  <div className="text-muted sisinv-tabular mt-1">
                     {formatoCantidad(resumenMes.salida?.unidades)} unidades retiradas
                   </div>
                 </div>
-                <div className="fw-bold">{formatoMoneda(resumenMes.salida?.costo)}</div>
+                <div className="fw-bold sisinv-tabular text-nowrap">
+                  {formatoMoneda(resumenMes.salida?.costo)}
+                </div>
               </div>
 
-              <div className="border rounded p-2 d-flex justify-content-between align-items-center">
+              <div className="sisinv-subfila p-2 d-flex justify-content-between align-items-center gap-2">
                 <div>
-                  <span className="badge text-bg-warning me-2">Transferencias</span>
-                  <strong>{resumenMes.transferencia?.movimientos ?? 0}</strong> mov.
-                  <div className="text-muted">
+                  <span className="sisinv-badge sisinv-badge-aviso me-2">Transferencias</span>
+                  <strong className="sisinv-tabular">
+                    {resumenMes.transferencia?.movimientos ?? 0}
+                  </strong>{' '}
+                  mov.
+                  <div className="text-muted sisinv-tabular mt-1">
                     {formatoCantidad(resumenMes.transferencia?.unidades)} unidades reubicadas
                   </div>
                 </div>
-                <div className="fw-bold">{formatoMoneda(resumenMes.transferencia?.costo)}</div>
+                <div className="fw-bold sisinv-tabular text-nowrap">
+                  {formatoMoneda(resumenMes.transferencia?.costo)}
+                </div>
               </div>
             </div>
           </div>
@@ -215,18 +237,18 @@ export default function Inicio() {
 
         <div className="col-lg-8">
           <div className="sisinv-card p-3 h-100">
-            <div className="d-flex justify-content-between align-items-center mb-2">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
               <h2 className="h6 fw-bold mb-0">Existencias y valorización por almacén</h2>
               {puede('reportes.ver') && (
-                <Link to="/reportes" className="small text-decoration-none">
+                <Link to="/reportes" className="small text-decoration-none fw-medium">
                   Exportar reporte &rarr;
                 </Link>
               )}
             </div>
 
             <div className="table-responsive">
-              <table className="table table-sm align-middle mb-0 small">
-                <thead className="table-light">
+              <table className="table table-sm table-hover align-middle mb-0 small">
+                <thead>
                   <tr>
                     <th>Almacén</th>
                     <th className="text-end">Artículos</th>
@@ -239,10 +261,10 @@ export default function Inicio() {
                   {porAlmacen.map((a) => (
                     <tr key={a.idalmacen}>
                       <td>
-                        <div className="fw-semibold">
-                          {a.nombre}{' '}
+                        <div className="fw-semibold d-flex flex-wrap align-items-center gap-2">
+                          <span>{a.nombre}</span>
                           {a.activo !== 1 && (
-                            <span className="badge text-bg-secondary">Inactivo</span>
+                            <span className="sisinv-badge sisinv-badge-neutro">Inactivo</span>
                           )}
                         </div>
                         {a.ubicacion && <div className="text-muted">{a.ubicacion}</div>}
@@ -271,10 +293,10 @@ export default function Inicio() {
       <div className="row g-3 mb-3">
         <div className="col-lg-6">
           <div className="sisinv-card p-3 h-100">
-            <div className="d-flex justify-content-between align-items-center mb-2">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
               <h2 className="h6 fw-bold mb-0">Alertas de stock bajo mínimo</h2>
               {puede('reportes.ver') && (
-                <Link to="/reportes" className="small text-decoration-none">
+                <Link to="/reportes" className="small text-decoration-none fw-medium">
                   Ver reporte completo &rarr;
                 </Link>
               )}
@@ -286,8 +308,8 @@ export default function Inicio() {
               </p>
             ) : (
               <div className="table-responsive">
-                <table className="table table-sm align-middle mb-0 small">
-                  <thead className="table-light">
+                <table className="table table-sm table-hover align-middle mb-0 small">
+                  <thead>
                     <tr>
                       <th>Producto</th>
                       <th>Almacén</th>
@@ -318,18 +340,18 @@ export default function Inicio() {
 
         <div className="col-lg-6">
           <div className="sisinv-card p-3 mb-3">
-            <div className="d-flex justify-content-between align-items-center mb-2">
+            <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
               <h2 className="h6 fw-bold mb-0">Últimos movimientos</h2>
               {puede('movimientos.ver') && (
-                <Link to="/movimientos" className="small text-decoration-none">
+                <Link to="/movimientos" className="small text-decoration-none fw-medium">
                   Ir a movimientos &rarr;
                 </Link>
               )}
             </div>
 
             <div className="table-responsive">
-              <table className="table table-sm align-middle mb-0 small">
-                <thead className="table-light">
+              <table className="table table-sm table-hover align-middle mb-0 small">
+                <thead>
                   <tr>
                     <th>Folio</th>
                     <th>Tipo</th>
@@ -344,11 +366,11 @@ export default function Inicio() {
                       <td className="fw-semibold">#{m.idmovimiento}</td>
                       <td>
                         {m.tipo === 'entrada' ? (
-                          <span className="badge text-bg-success">Entrada</span>
+                          <span className="sisinv-badge sisinv-badge-exito">Entrada</span>
                         ) : m.tipo === 'salida' ? (
-                          <span className="badge text-bg-danger">Salida</span>
+                          <span className="sisinv-badge sisinv-badge-peligro">Salida</span>
                         ) : (
-                          <span className="badge text-bg-warning">Transfer.</span>
+                          <span className="sisinv-badge sisinv-badge-aviso">Transfer.</span>
                         )}
                       </td>
                       <td>
@@ -372,17 +394,17 @@ export default function Inicio() {
             {topProductos.length === 0 ? (
               <p className="text-muted small mb-0">Sin movimientos en los últimos 30 días.</p>
             ) : (
-              <div className="d-flex flex-column gap-1 small">
+              <div className="d-flex flex-column gap-2 small">
                 {topProductos.map((tp) => (
                   <div
                     key={tp.idproducto}
-                    className="d-flex justify-content-between align-items-center border-bottom pb-1"
+                    className="d-flex justify-content-between align-items-center gap-2 border-bottom pb-2"
                   >
                     <span>
                       <strong>{tp.producto}</strong>{' '}
                       <span className="text-muted">({tp.movimientos} mov.)</span>
                     </span>
-                    <span className="fw-semibold">
+                    <span className="fw-semibold sisinv-tabular text-nowrap">
                       {formatoCantidad(tp.unidadesmovidas)} {tp.unidadmedida || 'unid.'}
                     </span>
                   </div>
@@ -398,9 +420,9 @@ export default function Inicio() {
         <summary className="fw-semibold" style={{ cursor: 'pointer' }}>
           Permisos activos de la sesión ({listaPermisos.length})
         </summary>
-        <div className="d-flex flex-wrap gap-1 mt-2">
+        <div className="d-flex flex-wrap gap-2 mt-2">
           {listaPermisos.map((clave) => (
-            <span key={clave} className="badge text-bg-light border text-dark">
+            <span key={clave} className="sisinv-badge sisinv-badge-neutro">
               <code>{clave}</code>
             </span>
           ))}

@@ -59,12 +59,12 @@ function ContenidoMenu({ onNavegar }) {
 
   return (
     <div className="d-flex flex-column h-100 p-3">
-      <div className="pb-3 mb-3 border-bottom border-secondary">
-        <div className="fw-bold fs-5">SisInv</div>
-        <div className="small text-secondary">Abarrotes y Papelería</div>
+      <div className="sisinv-marca-bloque">
+        <div className="sisinv-marca-titulo">SisInv</div>
+        <div className="sisinv-marca-sub">Abarrotes y Papelería</div>
       </div>
 
-      <nav className="d-flex flex-column gap-1 flex-grow-1">
+      <nav className="d-flex flex-column gap-1 flex-grow-1" aria-label="Navegación principal">
         {enlacesVisibles.map((item) => (
           <NavLink
             key={item.ruta}
@@ -151,13 +151,13 @@ function LayoutPrincipal({ children }) {
         id="menuMovil"
         aria-labelledby="menuMovilLabel"
       >
-        <div className="offcanvas-header border-bottom border-secondary">
-          <span className="offcanvas-title fw-bold" id="menuMovilLabel">
+        <div className="offcanvas-header border-bottom">
+          <span className="offcanvas-title sisinv-marca-titulo" id="menuMovilLabel">
             SisInv
           </span>
           <button
             type="button"
-            className="btn-close btn-close-white"
+            className="btn-close"
             data-bs-dismiss="offcanvas"
             aria-label="Cerrar menú"
           />
@@ -168,7 +168,7 @@ function LayoutPrincipal({ children }) {
       </div>
 
       <div className="sisinv-contenido min-vh-100 d-flex flex-column">
-        <header className="sisinv-topbar px-3 py-2 d-flex align-items-center justify-content-between gap-2">
+        <header className="sisinv-topbar px-3 px-md-4 py-2 d-flex align-items-center justify-content-between gap-2 flex-wrap">
           <div className="d-flex align-items-center gap-2">
             <button
               type="button"
@@ -177,10 +177,13 @@ function LayoutPrincipal({ children }) {
               data-bs-target="#menuMovil"
               aria-label="Abrir menú"
             >
-              <i className="bi bi-list" />
+              <i className="bi bi-list" aria-hidden="true" />
             </button>
-            <span className="small text-muted">
-              Almacén activo: <strong>{prefsActivas?.ultimoalmacen || 'Todos'}</strong>
+            <span className="sisinv-almacen-chip">
+              <i className="bi bi-shop-window" aria-hidden="true" />
+              <span>
+                Almacén activo: <strong>{prefsActivas?.ultimoalmacen || 'Todos'}</strong>
+              </span>
             </span>
           </div>
 
@@ -194,11 +197,11 @@ function LayoutPrincipal({ children }) {
               className="btn btn-outline-secondary btn-sm"
               onClick={abrirCambioClave}
             >
-              <i className="bi bi-key me-1" />
+              <i className="bi bi-key me-1" aria-hidden="true" />
               Clave
             </button>
             <button type="button" className="btn btn-outline-danger btn-sm" onClick={cerrarSesion}>
-              <i className="bi bi-box-arrow-right me-1" />
+              <i className="bi bi-box-arrow-right me-1" aria-hidden="true" />
               Salir
             </button>
           </div>
