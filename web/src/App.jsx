@@ -10,6 +10,7 @@ import Login from './paginas/Login';
 import Movimientos from './paginas/Movimientos';
 import Preferencias from './paginas/Preferencias';
 import Productos from './paginas/Productos';
+import Reportes from './paginas/Reportes';
 import Usuarios from './paginas/Usuarios';
 
 const MENU = [
@@ -22,17 +23,6 @@ const MENU = [
   { ruta: '/reportes', etiqueta: 'Reportes', icono: 'bi-file-earmark-bar-graph', permiso: 'reportes.ver' },
   { ruta: '/preferencias', etiqueta: 'Preferencias', icono: 'bi-sliders', permiso: null },
 ];
-
-function ModuloPendiente({ titulo, fase }) {
-  return (
-    <div className="sisinv-card p-4">
-      <h1 className="h5 fw-bold mb-1">{titulo}</h1>
-      <p className="text-muted small mb-0">
-        Pantalla reservada para la {fase}. La protección de ruta y permisos ya está activa.
-      </p>
-    </div>
-  );
-}
 
 function RutaProtegida({ permiso, children }) {
   const { usuario, cargando, puede } = useAuth();
@@ -336,7 +326,7 @@ export default function App() {
             path="/reportes"
             element={
               <Envuelto permiso="reportes.ver">
-                <ModuloPendiente titulo="Reportes" fase="Fase 6" />
+                <Reportes />
               </Envuelto>
             }
           />
