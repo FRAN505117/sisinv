@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Dao\UsuarioDAO;
+use App\Helpers\Entrada;
 use App\Helpers\Respuesta;
 use App\Helpers\Sesion;
 use App\Models\Usuario;
@@ -20,7 +21,7 @@ class UsuariosController
 
     public function crearUsuario(): void
     {
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
+        $entrada = Entrada::json();
         $modelo = new Usuario($entrada);
 
         $errorValidacion = $modelo->validar();
@@ -28,7 +29,10 @@ class UsuariosController
             Respuesta::error($errorValidacion, 422);
         }
 
-        $contrasena = (string) ($entrada['contrasena'] ?? '');
+        $contrasena = $entrada['contrasena'] ?? null;
+        if (!is_string($contrasena)) {
+            Respuesta::error('La contraseña debe ser texto', 422);
+        }
         $errorClave = Usuario::validarContrasena($contrasena);
         if ($errorClave !== null) {
             Respuesta::error($errorClave, 422);
@@ -53,8 +57,8 @@ class UsuariosController
 
     public function actualizarUsuario(array $params): void
     {
-        $idUsuario = (int) ($params['id'] ?? 0);
-        if ($idUsuario <= 0) {
+        $idUsuario = Entrada::enteroPositivo($params['id'] ?? null);
+        if ($idUsuario === null) {
             Respuesta::error('Identificador de usuario inválido', 400);
         }
 
@@ -64,7 +68,7 @@ class UsuariosController
             Respuesta::error('Usuario no encontrado', 404);
         }
 
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
+        $entrada = Entrada::json();
         $entrada['idusuario'] = $idUsuario;
         $modelo = new Usuario($entrada);
 
@@ -92,7 +96,10 @@ class UsuariosController
         }
 
         $hashNuevo = null;
-        $claveNueva = (string) ($entrada['contrasena'] ?? '');
+        $claveNueva = array_key_exists('contrasena', $entrada) ? $entrada['contrasena'] : '';
+        if (!is_string($claveNueva)) {
+            Respuesta::error('La contraseña debe ser texto', 422);
+        }
         if ($claveNueva !== '') {
             $errorClave = Usuario::validarContrasena($claveNueva);
             if ($errorClave !== null) {
@@ -114,8 +121,8 @@ class UsuariosController
 
     public function eliminarUsuario(array $params): void
     {
-        $idUsuario = (int) ($params['id'] ?? 0);
-        if ($idUsuario <= 0) {
+        $idUsuario = Entrada::enteroPositivo($params['id'] ?? null);
+        if ($idUsuario === null) {
             Respuesta::error('Identificador de usuario inválido', 400);
         }
 
@@ -152,13 +159,9 @@ class UsuariosController
 
     public function crearRol(): void
     {
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
-        $nombre = trim((string) ($entrada['nombre'] ?? ''));
-        $descripcion = trim((string) ($entrada['descripcion'] ?? ''));
-
-        if ($nombre === '' || mb_strlen($nombre) < 3) {
-            Respuesta::error('El nombre del rol debe tener al menos 3 caracteres', 422);
-        }
+        $entrada = Entrada::json();
+        $nombre = $this->textoRequerido($entrada, 'nombre', 'El nombre del rol', 100, 3);
+        $descripcion = $this->textoOpcional($entrada, 'descripcion', 'La descripción', 255);
 
         $dao = new UsuarioDAO();
         try {
@@ -174,8 +177,8 @@ class UsuariosController
 
     public function actualizarRol(array $params): void
     {
-        $idRol = (int) ($params['id'] ?? 0);
-        if ($idRol <= 0) {
+        $idRol = Entrada::enteroPositivo($params['id'] ?? null);
+        if ($idRol === null) {
             Respuesta::error('Identificador de rol inválido', 400);
         }
 
@@ -185,13 +188,9 @@ class UsuariosController
             Respuesta::error('Rol no encontrado', 404);
         }
 
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
-        $nombre = trim((string) ($entrada['nombre'] ?? ''));
-        $descripcion = trim((string) ($entrada['descripcion'] ?? ''));
-
-        if ($nombre === '' || mb_strlen($nombre) < 3) {
-            Respuesta::error('El nombre del rol debe tener al menos 3 caracteres', 422);
-        }
+        $entrada = Entrada::json();
+        $nombre = $this->textoRequerido($entrada, 'nombre', 'El nombre del rol', 100, 3);
+        $descripcion = $this->textoOpcional($entrada, 'descripcion', 'La descripción', 255);
 
         if ($existente['nombre'] === 'Administrador' && $nombre !== 'Administrador') {
             Respuesta::error('El rol base Administrador no puede cambiar de nombre', 409);
@@ -210,8 +209,8 @@ class UsuariosController
 
     public function eliminarRol(array $params): void
     {
-        $idRol = (int) ($params['id'] ?? 0);
-        if ($idRol <= 0) {
+        $idRol = Entrada::enteroPositivo($params['id'] ?? null);
+        if ($idRol === null) {
             Respuesta::error('Identificador de rol inválido', 400);
         }
 
@@ -241,8 +240,8 @@ class UsuariosController
 
     public function guardarPermisosRol(array $params): void
     {
-        $idRol = (int) ($params['id'] ?? 0);
-        if ($idRol <= 0) {
+        $idRol = Entrada::enteroPositivo($params['id'] ?? null);
+        if ($idRol === null) {
             Respuesta::error('Identificador de rol inválido', 400);
         }
 
@@ -252,14 +251,28 @@ class UsuariosController
             Respuesta::error('Rol no encontrado', 404);
         }
 
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
-        $idsPermisos = $entrada['permisos'] ?? [];
-        if (!is_array($idsPermisos)) {
+        $entrada = Entrada::json();
+        $idsPermisos = $entrada['permisos'] ?? null;
+        if (!array_key_exists('permisos', $entrada) || !is_array($idsPermisos) || !array_is_list($idsPermisos)) {
             Respuesta::error('La lista de permisos debe ser un arreglo', 422);
         }
 
+        $catalogo = $dao->listarPermisos();
+        $permisosExistentes = array_fill_keys(array_map(
+            static fn(array $permiso): int => (int) $permiso['idpermiso'],
+            $catalogo
+        ), true);
+        $idsValidados = [];
+        foreach ($idsPermisos as $idPermiso) {
+            $idValido = Entrada::enteroPositivo($idPermiso);
+            if ($idValido === null || !isset($permisosExistentes[$idValido]) || in_array($idValido, $idsValidados, true)) {
+                Respuesta::error('La lista contiene identificadores de permisos inválidos o duplicados', 422);
+            }
+            $idsValidados[] = $idValido;
+        }
+        $idsPermisos = $idsValidados;
+
         if ($rol['nombre'] === 'Administrador') {
-            $catalogo = $dao->listarPermisos();
             $idAdminPerm = null;
             foreach ($catalogo as $perm) {
                 if ($perm['clave'] === 'usuarios.admin') {
@@ -267,12 +280,39 @@ class UsuariosController
                     break;
                 }
             }
-            if ($idAdminPerm !== null && !in_array($idAdminPerm, array_map('intval', $idsPermisos), true)) {
+            if ($idAdminPerm !== null && !in_array($idAdminPerm, $idsPermisos, true)) {
                 Respuesta::error('El rol Administrador debe conservar el permiso usuarios.admin', 409);
             }
         }
 
         $dao->guardarPermisosRol($idRol, $idsPermisos);
         Respuesta::ok(['mensaje' => 'Permisos del rol actualizados']);
+    }
+
+    private function textoRequerido(
+        array $entrada,
+        string $campo,
+        string $etiqueta,
+        int $maximo,
+        int $minimo = 2
+    ): string {
+        $texto = Entrada::texto($entrada[$campo] ?? null, $maximo);
+        if ($texto === null || mb_strlen($texto, 'UTF-8') < $minimo) {
+            Respuesta::error("{$etiqueta} debe contener entre {$minimo} y {$maximo} caracteres UTF-8", 422);
+        }
+        return $texto;
+    }
+
+    private function textoOpcional(array $entrada, string $campo, string $etiqueta, int $maximo): ?string
+    {
+        $valor = $entrada[$campo] ?? null;
+        if ($valor === null || $valor === '') {
+            return null;
+        }
+        $texto = Entrada::texto($valor, $maximo);
+        if ($texto === null) {
+            Respuesta::error("{$etiqueta} debe ser texto UTF-8 de hasta {$maximo} caracteres", 422);
+        }
+        return $texto === '' ? null : $texto;
     }
 }

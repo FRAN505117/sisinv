@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Dao\MovimientoDAO;
+use App\Helpers\Entrada;
 use App\Helpers\Respuesta;
 use App\Helpers\Sesion;
 use DomainException;
@@ -13,14 +14,15 @@ class MovimientosController
 {
     public function listar(): void
     {
-        $tipo = trim((string) ($_GET['tipo'] ?? ''));
-        $desde = trim((string) ($_GET['desde'] ?? ''));
-        $hasta = trim((string) ($_GET['hasta'] ?? ''));
-        $idAlmacen = isset($_GET['idalmacen']) && $_GET['idalmacen'] !== ''
-            ? (int) $_GET['idalmacen']
-            : null;
-        $page = max(1, (int) ($_GET['page'] ?? 1));
-        $limite = min(100, max(1, (int) ($_GET['limite'] ?? 10)));
+        $tipo = Entrada::texto($_GET['tipo'] ?? '', 15);
+        $desde = Entrada::texto($_GET['desde'] ?? '', 10);
+        $hasta = Entrada::texto($_GET['hasta'] ?? '', 10);
+        if ($tipo === null || $desde === null || $hasta === null) {
+            Respuesta::error('Los filtros de movimiento deben ser texto válido dentro del límite permitido', 422);
+        }
+        $idAlmacen = $this->idOpcional($_GET['idalmacen'] ?? null, 'almacén');
+        $page = $this->enteroQuery('page', 1, PHP_INT_MAX);
+        $limite = $this->enteroQuery('limite', 10, 100);
 
         $dao = new MovimientoDAO();
         $resultado = $dao->listarMovimientos($tipo, $desde, $hasta, $idAlmacen, $page, $limite);
@@ -29,8 +31,8 @@ class MovimientosController
 
     public function detalle(array $params): void
     {
-        $id = (int) ($params['id'] ?? 0);
-        if ($id <= 0) {
+        $id = Entrada::enteroPositivo($params['id'] ?? null);
+        if ($id === null) {
             Respuesta::error('Identificador de movimiento inválido', 400);
         }
 
@@ -50,10 +52,10 @@ class MovimientosController
             Respuesta::error('Sesión no iniciada', 401);
         }
 
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
-        $tipo = trim((string) ($entrada['tipo'] ?? ''));
+        $entrada = Entrada::json();
+        $tipo = $entrada['tipo'] ?? null;
 
-        if (!in_array($tipo, ['entrada', 'salida', 'transferencia'], true)) {
+        if (!is_string($tipo) || !in_array($tipo, ['entrada', 'salida', 'transferencia'], true)) {
             Respuesta::error('El tipo de movimiento debe ser entrada, salida o transferencia', 422);
         }
 
@@ -61,15 +63,9 @@ class MovimientosController
         $destinoRaw = $entrada['idalmacendestino'] ?? null;
         $provRaw = $entrada['idproveedor'] ?? null;
 
-        $idAlmacenOrigen = ($origenRaw !== null && $origenRaw !== '' && (int) $origenRaw > 0)
-            ? (int) $origenRaw
-            : null;
-        $idAlmacenDestino = ($destinoRaw !== null && $destinoRaw !== '' && (int) $destinoRaw > 0)
-            ? (int) $destinoRaw
-            : null;
-        $idProveedor = ($provRaw !== null && $provRaw !== '' && (int) $provRaw > 0)
-            ? (int) $provRaw
-            : null;
+        $idAlmacenOrigen = $this->idOpcional($origenRaw, 'almacén de origen');
+        $idAlmacenDestino = $this->idOpcional($destinoRaw, 'almacén de destino');
+        $idProveedor = $this->idOpcional($provRaw, 'proveedor');
 
         if ($tipo === 'entrada') {
             if ($idAlmacenDestino === null) {
@@ -92,25 +88,42 @@ class MovimientosController
             $idProveedor = null;
         }
 
-        $motivo = trim((string) ($entrada['motivo'] ?? ''));
-        $motivoLimpio = $motivo !== '' ? mb_substr($motivo, 0, 255) : null;
+        $motivoRaw = $entrada['motivo'] ?? null;
+        if ($motivoRaw !== null && !is_string($motivoRaw)) {
+            Respuesta::error('El motivo debe ser texto', 422);
+        }
+        $motivo = Entrada::texto($motivoRaw ?? '', 255);
+        if ($motivo === null) {
+            Respuesta::error('El motivo debe ser texto UTF-8 de hasta 255 caracteres', 422);
+        }
+        $motivoLimpio = $motivo !== '' ? $motivo : null;
 
         $detalles = $entrada['detalles'] ?? [];
-        if (!is_array($detalles) || count($detalles) === 0) {
-            Respuesta::error('Debes agregar al menos un producto al movimiento', 422);
+        if (!is_array($detalles) || !array_is_list($detalles) || count($detalles) === 0 || count($detalles) > 100) {
+            Respuesta::error('Los detalles deben ser una lista de 1 a 100 productos', 422);
         }
 
         $lineasValidas = [];
+        $totalesPorProducto = [];
         foreach ($detalles as $idx => $item) {
             $numLinea = $idx + 1;
-            $idProd = (int) ($item['idproducto'] ?? 0);
-            $cant = round((float) ($item['cantidad'] ?? 0), 3);
+            if (!is_array($item) || array_is_list($item)) {
+                Respuesta::error("La línea {$numLinea} debe ser un objeto de producto", 422);
+            }
+            $idProd = Entrada::enteroPositivo($item['idproducto'] ?? null);
+            $cant = Entrada::decimal($item['cantidad'] ?? null, 3);
 
-            if ($idProd <= 0) {
+            if ($idProd === null) {
                 Respuesta::error("Selecciona un producto válido en la línea {$numLinea}", 422);
             }
-            if ($cant <= 0) {
-                Respuesta::error("La cantidad debe ser mayor a cero en la línea {$numLinea}", 422);
+            if ($cant === null || $cant === '0.000') {
+                Respuesta::error("La cantidad debe ser un decimal positivo con hasta 3 decimales en la línea {$numLinea}", 422);
+            }
+            [$enteroCant, $fraccionCant] = explode('.', $cant);
+            $unidadesMili = ((int) $enteroCant * 1000) + (int) $fraccionCant;
+            $totalesPorProducto[$idProd] = ($totalesPorProducto[$idProd] ?? 0) + $unidadesMili;
+            if ($totalesPorProducto[$idProd] > 999999999999) {
+                Respuesta::error("La cantidad consolidada excede el máximo permitido en la línea {$numLinea}", 422);
             }
 
             $lineasValidas[] = [
@@ -138,5 +151,29 @@ class MovimientosController
         } catch (DomainException $e) {
             Respuesta::error($e->getMessage(), 409);
         }
+    }
+
+    private function idOpcional(mixed $valor, string $campo): ?int
+    {
+        if ($valor === null || $valor === '') {
+            return null;
+        }
+        $id = Entrada::enteroPositivo($valor);
+        if ($id === null) {
+            Respuesta::error("El {$campo} debe ser un identificador entero positivo", 422);
+        }
+        return $id;
+    }
+
+    private function enteroQuery(string $campo, int $porDefecto, int $maximo): int
+    {
+        if (!isset($_GET[$campo]) || $_GET[$campo] === '') {
+            return $porDefecto;
+        }
+        $valor = Entrada::enteroPositivo($_GET[$campo]);
+        if ($valor === null || $valor > $maximo) {
+            Respuesta::error("El parámetro {$campo} debe ser un entero positivo dentro del rango permitido", 422);
+        }
+        return $valor;
     }
 }

@@ -20,14 +20,29 @@ Config::cargar(__DIR__ . '/.env');
 
 header('X-Content-Type-Options: nosniff');
 
-$esProduccion = Config::get('APP_ENV', 'desarrollo') === 'produccion';
+$esDesarrollo = Config::get('APP_ENV') === 'desarrollo';
 ini_set('display_errors', '0');
 
-set_exception_handler(function (Throwable $e) use ($esProduccion): void {
+set_exception_handler(function (Throwable $e) use ($esDesarrollo): void {
     error_log('[SisInv Error] ' . $e->getMessage() . ' en ' . $e->getFile() . ':' . $e->getLine());
-    $mensaje = $esProduccion ? 'Error interno del servidor' : $e->getMessage();
+    $mensaje = $esDesarrollo ? $e->getMessage() : 'Error interno del servidor';
     Respuesta::error($mensaje, 500);
 });
+
+if (Config::get('APP_ENV') === 'produccion') {
+    $requeridas = ['APP_URL', 'DB_HOST', 'DB_NAME', 'DB_USER', 'DB_PASS', 'MAIL_HOST', 'MAIL_USER', 'MAIL_PASS'];
+    foreach ($requeridas as $clave) {
+        if (trim((string) Config::get($clave, '')) === '') {
+            error_log('[SisInv Config] Falta una variable requerida para producción: ' . $clave);
+            Respuesta::error('Configuración de producción incompleta', 500);
+        }
+    }
+
+    if (!str_starts_with(strtolower((string) Config::get('APP_URL')), 'https://')) {
+        error_log('[SisInv Config] APP_URL de producción debe usar HTTPS.');
+        Respuesta::error('Configuración de producción incompleta', 500);
+    }
+}
 
 Sesion::iniciar();
 
@@ -42,7 +57,7 @@ $router->post('/auth/cambiar', [AuthController::class, 'cambiar']);
 $router->get('/me', [AuthController::class, 'me']);
 
 // Dashboard ejecutivo
-$router->get('/dashboard', [ReportesController::class, 'dashboard']);
+$router->get('/dashboard', [ReportesController::class, 'dashboard'], 'reportes.ver');
 
 // Preferencias y gestión integral de cookies
 $router->get('/preferencias', [PreferenciasController::class, 'obtener']);
@@ -102,6 +117,6 @@ $router->delete('/ftp/eliminar', [FtpController::class, 'eliminar'], 'archivos.g
 
 // Reportes y exportación PDF / Excel
 $router->get('/reportes/datos', [ReportesController::class, 'datos'], 'reportes.ver');
-$router->get('/reportes/exportar', [ReportesController::class, 'exportar'], 'reportes.ver');
+$router->get('/reportes/exportar', [ReportesController::class, 'exportar'], 'reportes.exportar');
 
 $router->despachar();

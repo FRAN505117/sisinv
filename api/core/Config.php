@@ -33,6 +33,13 @@ class Config
             $clave = trim(substr($linea, 0, $pos));
             $valor = trim(substr($linea, $pos + 1));
 
+            $valorEntorno = getenv($clave);
+            if ($valorEntorno !== false) {
+                self::$vars[$clave] = $valorEntorno;
+                $_ENV[$clave] = $valorEntorno;
+                continue;
+            }
+
             if (
                 (str_starts_with($valor, '"') && str_ends_with($valor, '"')) ||
                 (str_starts_with($valor, "'") && str_ends_with($valor, "'"))

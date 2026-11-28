@@ -1,11 +1,13 @@
-﻿-- database/schema.sql  (MariaDB 10.4+ / MySQL 8.0.16+)
--- Las 3 primeras instrucciones son solo para XAMPP; en un hosting se omiten.
--- OJO: importar este archivo borra y recrea la base sisinv completa.
-DROP DATABASE IF EXISTS sisinv;
-CREATE DATABASE sisinv CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE sisinv;
+-- Bootstrap versionado (MariaDB 10.4+ / MySQL 8.0.16+).
+-- Selecciona la base destino antes de importar. Este archivo nunca crea, borra ni
+-- cambia de base; su importacion es aditiva y segura para datos existentes.
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version    VARCHAR(32) NOT NULL,
+  applied_at TIMESTAMP   NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT schema_migrations_pkey PRIMARY KEY (version)
+) ENGINE=InnoDB;
 
-CREATE TABLE roles (
+CREATE TABLE IF NOT EXISTS roles (
   idrol       BIGINT       NOT NULL AUTO_INCREMENT,
   nombre      VARCHAR(100) NOT NULL,
   descripcion VARCHAR(255) NULL,
@@ -13,7 +15,7 @@ CREATE TABLE roles (
   CONSTRAINT roles_nombre_key UNIQUE (nombre)
 ) ENGINE=InnoDB;
 
-CREATE TABLE permisos (
+CREATE TABLE IF NOT EXISTS permisos (
   idpermiso   BIGINT       NOT NULL AUTO_INCREMENT,
   clave       VARCHAR(60)  NOT NULL,
   descripcion VARCHAR(255) NULL,
@@ -21,7 +23,7 @@ CREATE TABLE permisos (
   CONSTRAINT permisos_clave_key UNIQUE (clave)
 ) ENGINE=InnoDB;
 
-CREATE TABLE rolpermiso (
+CREATE TABLE IF NOT EXISTS rolpermiso (
   idrol     BIGINT NOT NULL,
   idpermiso BIGINT NOT NULL,
   CONSTRAINT rolpermiso_pkey PRIMARY KEY (idrol, idpermiso),
@@ -29,7 +31,7 @@ CREATE TABLE rolpermiso (
   CONSTRAINT rolpermiso_idpermiso_fkey FOREIGN KEY (idpermiso) REFERENCES permisos (idpermiso) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
-CREATE TABLE usuarios (
+CREATE TABLE IF NOT EXISTS usuarios (
   idusuario  BIGINT       NOT NULL AUTO_INCREMENT,
   nombre     VARCHAR(150) NOT NULL,
   usuario    VARCHAR(100) NOT NULL,
@@ -44,7 +46,7 @@ CREATE TABLE usuarios (
   CONSTRAINT usuarios_idrol_fkey FOREIGN KEY (idrol) REFERENCES roles (idrol)
 ) ENGINE=InnoDB;
 
-CREATE TABLE passwordresets (
+CREATE TABLE IF NOT EXISTS passwordresets (
   idreset   BIGINT     NOT NULL AUTO_INCREMENT,
   idusuario BIGINT     NOT NULL,
   tokenhash CHAR(64)   NOT NULL,
@@ -56,7 +58,7 @@ CREATE TABLE passwordresets (
   CONSTRAINT passwordresets_idusuario_fkey FOREIGN KEY (idusuario) REFERENCES usuarios (idusuario) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
-CREATE TABLE categorias (
+CREATE TABLE IF NOT EXISTS categorias (
   idcategoria BIGINT       NOT NULL AUTO_INCREMENT,
   nombre      VARCHAR(100) NOT NULL,
   descripcion VARCHAR(255) NULL,
@@ -64,16 +66,17 @@ CREATE TABLE categorias (
   CONSTRAINT categorias_nombre_key UNIQUE (nombre)
 ) ENGINE=InnoDB;
 
-CREATE TABLE proveedores (
+CREATE TABLE IF NOT EXISTS proveedores (
   idproveedor BIGINT       NOT NULL AUTO_INCREMENT,
   nombre      VARCHAR(150) NOT NULL,
   telefono    VARCHAR(30)  NULL,
   direccion   VARCHAR(255) NULL,
   activo      TINYINT(1)   NOT NULL DEFAULT 1,
-  CONSTRAINT proveedores_pkey PRIMARY KEY (idproveedor)
+  CONSTRAINT proveedores_pkey PRIMARY KEY (idproveedor),
+  CONSTRAINT proveedores_nombre_key UNIQUE (nombre)
 ) ENGINE=InnoDB;
 
-CREATE TABLE almacenes (
+CREATE TABLE IF NOT EXISTS almacenes (
   idalmacen BIGINT       NOT NULL AUTO_INCREMENT,
   nombre    VARCHAR(100) NOT NULL,
   ubicacion VARCHAR(255) NULL,
@@ -82,7 +85,7 @@ CREATE TABLE almacenes (
   CONSTRAINT almacenes_nombre_key UNIQUE (nombre)
 ) ENGINE=InnoDB;
 
-CREATE TABLE productos (
+CREATE TABLE IF NOT EXISTS productos (
   idproducto   BIGINT        NOT NULL AUTO_INCREMENT,
   idcategoria  BIGINT        NOT NULL,
   idproveedor  BIGINT        NULL,
@@ -99,10 +102,17 @@ CREATE TABLE productos (
   CONSTRAINT productos_codigobarras_key UNIQUE (codigobarras),
   CONSTRAINT productos_idcategoria_fkey FOREIGN KEY (idcategoria) REFERENCES categorias (idcategoria),
   CONSTRAINT productos_idproveedor_fkey FOREIGN KEY (idproveedor) REFERENCES proveedores (idproveedor),
+  CONSTRAINT productos_precio_chk CHECK (precio > 0 OR activo = 0),
+  CONSTRAINT productos_importes_chk CHECK (costo >= 0 AND ganancia = precio - costo),
+  CONSTRAINT productos_stock_chk CHECK (
+    stockminimo >= 0 AND stockmaximo >= 0
+    AND (stockmaximo = 0 OR stockmaximo >= stockminimo)
+  ),
+  CONSTRAINT productos_activo_chk CHECK (activo IN (0, 1)),
   INDEX idx_productos_nombre (nombre)
 ) ENGINE=InnoDB;
 
-CREATE TABLE existencias (
+CREATE TABLE IF NOT EXISTS existencias (
   idproducto BIGINT        NOT NULL,
   idalmacen  BIGINT        NOT NULL,
   cantidad   DECIMAL(12,3) NOT NULL DEFAULT 0.000,
@@ -112,7 +122,7 @@ CREATE TABLE existencias (
   CONSTRAINT existencias_cantidad_chk CHECK (cantidad >= 0)
 ) ENGINE=InnoDB;
 
-CREATE TABLE movimientos (
+CREATE TABLE IF NOT EXISTS movimientos (
   idmovimiento     BIGINT       NOT NULL AUTO_INCREMENT,
   tipo             VARCHAR(15)  NOT NULL,
   idalmacenorigen  BIGINT       NULL,
@@ -138,7 +148,7 @@ CREATE TABLE movimientos (
   INDEX idx_movimientos_tipo (tipo)
 ) ENGINE=InnoDB;
 
-CREATE TABLE detallemovimientos (
+CREATE TABLE IF NOT EXISTS detallemovimientos (
   idmovimiento BIGINT        NOT NULL,
   idproducto   BIGINT        NOT NULL,
   cantidad     DECIMAL(12,3) NOT NULL,
@@ -149,13 +159,28 @@ CREATE TABLE detallemovimientos (
   CONSTRAINT detallemovimientos_cantidad_chk CHECK (cantidad > 0)
 ) ENGINE=InnoDB;
 
+SET @proveedor_nombre_idx = (
+  SELECT COUNT(*) FROM information_schema.statistics
+  WHERE table_schema = DATABASE()
+    AND table_name = 'proveedores'
+    AND index_name = 'proveedores_nombre_key'
+);
+SET @proveedor_migracion = IF(
+  @proveedor_nombre_idx = 0,
+  'ALTER TABLE proveedores ADD CONSTRAINT proveedores_nombre_key UNIQUE (nombre)',
+  'SELECT 1'
+);
+PREPARE sisinv_migracion_proveedor FROM @proveedor_migracion;
+EXECUTE sisinv_migracion_proveedor;
+DEALLOCATE PREPARE sisinv_migracion_proveedor;
+
 -- Semilla base: roles, permisos, categorÃ­as y almacenes
-INSERT INTO roles (nombre, descripcion) VALUES
+INSERT IGNORE INTO roles (nombre, descripcion) VALUES
   ('Administrador', 'Acceso total, incluye usuarios y roles'),
   ('Almacenista',   'Opera catÃ¡logos y movimientos de inventario'),
   ('Consulta',      'Solo lectura y reportes');
 
-INSERT INTO permisos (clave, descripcion) VALUES
+INSERT IGNORE INTO permisos (clave, descripcion) VALUES
   ('productos.ver',      'Ver productos y existencias'),
   ('productos.editar',   'Crear, editar y dar de baja productos'),
   ('catalogos.ver',      'Ver categorÃ­as, almacenes y proveedores'),
@@ -167,107 +192,54 @@ INSERT INTO permisos (clave, descripcion) VALUES
   ('reportes.ver',       'Ver reportes en pantalla'),
   ('reportes.exportar',  'Exportar reportes a Excel, PDF y CSV');
 
-INSERT INTO rolpermiso (idrol, idpermiso)
+INSERT IGNORE INTO rolpermiso (idrol, idpermiso)
 SELECT r.idrol, p.idpermiso FROM roles r CROSS JOIN permisos p
 WHERE r.nombre = 'Administrador';
 
-INSERT INTO rolpermiso (idrol, idpermiso)
+INSERT IGNORE INTO rolpermiso (idrol, idpermiso)
 SELECT r.idrol, p.idpermiso FROM roles r CROSS JOIN permisos p
 WHERE r.nombre = 'Almacenista'
   AND p.clave IN ('productos.ver','productos.editar','catalogos.ver','movimientos.ver',
                   'movimientos.crear','archivos.gestionar','reportes.ver','reportes.exportar');
 
-INSERT INTO rolpermiso (idrol, idpermiso)
+INSERT IGNORE INTO rolpermiso (idrol, idpermiso)
 SELECT r.idrol, p.idpermiso FROM roles r CROSS JOIN permisos p
 WHERE r.nombre = 'Consulta'
   AND p.clave IN ('productos.ver','catalogos.ver','movimientos.ver','reportes.ver');
 
-INSERT INTO categorias (nombre, descripcion) VALUES
+INSERT IGNORE INTO categorias (nombre, descripcion) VALUES
   ('Abarrotes',         'Granos, aceites y bÃ¡sicos de despensa'),
   ('PapelerÃ­a',         'Cuadernos, plumas y artÃ­culos de oficina'),
   ('Limpieza',          'Detergentes y artÃ­culos de aseo'),
   ('Bebidas y botanas', 'Refrescos, agua y botanas');
 
-INSERT INTO almacenes (nombre, ubicacion) VALUES
+INSERT IGNORE INTO almacenes (nombre, ubicacion) VALUES
   ('Bodega central',  'Nave principal'),
   ('Sucursal Centro', 'Local del centro'),
   ('Mostrador',       'ExhibiciÃ³n en tienda');
 
 -- Proveedores (3)
-INSERT INTO proveedores (nombre, telefono, direccion, activo) VALUES
+INSERT IGNORE INTO proveedores (nombre, telefono, direccion, activo) VALUES
   ('Distribuidora Los Altos S.A.', '3414123456', 'Av. CristÃ³bal ColÃ³n 412, Ciudad GuzmÃ¡n, Jal.', 1),
   ('PapelerÃ­a y Oficina del Sur',  '3414198765', 'Calle Reforma 88, Col. Centro, Ciudad GuzmÃ¡n, Jal.', 1),
   ('QuÃ­micos y Limpieza Jalisco',  '3414155510', 'Blvd. Lic. Carlos PÃ¡ez Stille 120, Zapotiltic, Jal.', 1);
 
 -- Productos (13: 12 activos y 1 inactivo; varios quedarÃ¡n bajo stock mÃ­nimo tras los movimientos)
-INSERT INTO productos (idcategoria, idproveedor, nombre, codigobarras, unidadmedida, costo, ganancia, precio, stockminimo, stockmaximo, activo) VALUES
-  (1, 1, 'Frijol negro 1 kg',                         '7501001000011', 'Bolsa',   28.00, 10.00,  38.00, 15.000, 100.000, 1),
-  (1, 1, 'Aceite vegetal 900 ml',                     '7501001000028', 'Botella', 34.00, 11.00,  45.00, 12.000,  80.000, 1),
-  (1, 1, 'Arroz sÃºper extra 1 kg',                    '7501001000035', 'Bolsa',   21.00,  8.00,  29.00, 15.000, 100.000, 1),
-  (1, 1, 'AzÃºcar estÃ¡ndar 1 kg',                      '7501001000042', 'Bolsa',   24.00,  8.00,  32.00, 15.000,  90.000, 1),
-  (1, 1, 'CafÃ© soluble frasco 200 g',                 '7501001000059', 'Frasco',  68.00, 22.00,  90.00,  8.000,  40.000, 1),
-  (2, 2, 'Cuaderno profesional 100 hojas',            '7502002000018', 'Pieza',   22.00, 10.00,  32.00, 20.000, 120.000, 1),
-  (2, 2, 'Marcador permanente negro',                 '7502002000025', 'Pieza',   11.50,  6.50,  18.00, 15.000, 100.000, 1),
-  (2, 2, 'Pluma punto mediano azul (caja 12)',        '7502002000032', 'Caja',    32.00, 13.00,  45.00, 10.000,  60.000, 1),
-  (2, 2, 'Paquete 500 hojas blancas carta',           '7502002000049', 'Paquete', 78.00, 27.00, 105.00, 10.000,  50.000, 1),
-  (3, 3, 'Detergente en polvo 1 kg',                  '7503003000015', 'Bolsa',   26.00,  9.00,  35.00, 12.000,  70.000, 1),
-  (3, 3, 'Cloro multiusos 1 L',                       '7503003000022', 'Botella', 13.00,  6.00,  19.00, 15.000,  80.000, 1),
-  (4, 1, 'Agua natural 1.5 L (paquete 6)',            '7501001000066', 'Paquete', 36.00, 12.00,  48.00, 10.000,  60.000, 1),
-  (2, 2, 'Carpeta argollas 1 pulgada (descontinuada)','7502002000056', 'Pieza'$2y$10$LepDz2CgMVHLsCHajlrL2.gTT.LFE/LAuzHUk30n/yLtoQDRr0fei'SisInv2026!', PASSWORD_DEFAULT) . PHP_EOL;"
-INSERT INTO usuarios (nombre, usuario, correo, contrasena, idrol, activo) VALUES
-  ('Administrador General', 'admin',    'admin@sisinv.local',  '$2y$10$LepDz2CgMVHLsCHajlrL2.gTT.LFE/LAuzHUk30n/yLtoQDRr0fei', 1, 1),
-  ('Carlos Mendoza',        'cmendoza', 'carlos@sisinv.local', '$2y$10$LepDz2CgMVHLsCHajlrL2.gTT.LFE/LAuzHUk30n/yLtoQDRr0fei', 2, 1),
-  ('Laura Navarro',         'lnavarro', 'laura@sisinv.local',  '$2y$10$LepDz2CgMVHLsCHajlrL2.gTT.LFE/LAuzHUk30n/yLtoQDRr0fei', 2, 1),
-  ('SofÃ­a Reyes',           'sreyes',   'sofia@sisinv.local',  '$2y$10$LepDz2CgMVHLsCHajlrL2.gTT.LFE/LAuzHUk30n/yLtoQDRr0fei', 3, 1);
-
--- Movimientos de ejemplo (8: 3 entradas, 2 transferencias, 3 salidas)
-INSERT INTO movimientos (tipo, idalmacenorigen, idalmacendestino, idproveedor, idusuario, motivo, fecha) VALUES
-  ('entrada',       NULL, 1,    1,    1, 'Compra inicial abarrotes y bebidas',   '2026-11-20 09:00:00'),
-  ('entrada',       NULL, 1,    2,    1, 'Compra inicial papelerÃ­a',             '2026-11-20 10:30:00'),
-  ('entrada',       NULL, 1,    3,    2, 'Compra inicial artÃ­culos de limpieza', '2026-11-20 12:00:00'),
-  ('transferencia', 1,    2,    NULL, 2, 'Surtido semanal a Sucursal Centro',    '2026-11-21 09:15:00'),
-  ('transferencia', 1,    3,    NULL, 3, 'ReposiciÃ³n de exhibiciÃ³n en Mostrador','2026-11-21 11:00:00'),
-  ('salida',        2,    NULL, NULL, 2, 'Venta mostrador turno matutino',       '2026-11-22 14:20:00'),
-  ('salida',        3,    NULL, NULL, 3, 'Venta directa al pÃºblico',             '2026-11-23 16:45:00'),
-  ('salida',        1,    NULL, NULL, 2, 'Merma: botellas rotas en descarga',    '2026-11-24 08:30:00');
-
-INSERT INTO detallemovimientos (idmovimiento, idproducto, cantidad, costo) VALUES
-  -- Mov 1: Entrada abarrotes a Bodega central
-  (1,  1, 50.000, 28.00),
-  (1,  2, 40.000, 34.00),
-  (1,  3, 45.000, 21.00),
-  (1,  4, 35.000, 24.00),
-  (1,  5, 20.000, 68.00),
-  (1, 12, 30.000, 36.00),
-  -- Mov 2: Entrada papelerÃ­a a Bodega central
-  (2,  6, 60.000, 22.00),
-  (2,  7, 40.000, 11.50),
-  (2,  8, 25.000, 32.00),
-  (2,  9, 30.000, 78.00),
-  -- Mov 3: Entrada limpieza a Bodega central
-  (3, 10, 35.000, 26.00),
-  (3, 11, 40.000, 13.00),
-  -- Mov 4: Transferencia Bodega central -> Sucursal Centro (Aceite queda en 8 < min 12)
-  (4,  1, 18.000, 28.00),
-  (4,  2,  8.000, 34.00),
-  (4,  6, 25.000, 22.00),
-  (4, 10, 15.000, 26.00),
-  -- Mov 5: Transferencia Bodega central -> Mostrador (CafÃ© queda en 5 < min 8; Marcador queda en 10 < min 15)
-  (5,  5,  5.000, 68.00),
-  (5,  7, 10.000, 11.50),
-  (5, 12, 12.000, 36.00),
-  -- Mov 6: Salida Sucursal Centro
-  (6,  1,  3.000, 28.00),
-  (6,  6,  5.000, 22.00),
-  -- Mov 7: Salida Mostrador (Marcador baja a 7 < min 15)
-  (7,  7,  3.000, 11.50),
-  (7, 12,  2.000, 36.00),
-  -- Mov 8: Salida por merma en Bodega central
-  (8,  2,  2.000, 34.00),
-  (8, 11,  3.000, 13.00);
-
--- CÃ¡lculo automÃ¡tico de existencias a partir de los movimientos
-INSERT INTO existencias (idproducto, idalmacen, cantidad)
+INSERT IGNORE INTO productos (idcategoria, idproveedor, nombre, codigobarras, unidadmedida, costo, ganancia, precio, stockminimo, stockmaximo, activo) VALUES
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'Abarrotes'), (SELECT idproveedor FROM proveedores WHERE nombre = 'Distribuidora Los Altos S.A.'), 'Frijol negro 1 kg',                         '7501001000011', 'Bolsa',   28.00, 10.00,  38.00, 15.000, 100.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'Abarrotes'), (SELECT idproveedor FROM proveedores WHERE nombre = 'Distribuidora Los Altos S.A.'), 'Aceite vegetal 900 ml',                     '7501001000028', 'Botella', 34.00, 11.00,  45.00, 12.000,  80.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'Abarrotes'), (SELECT idproveedor FROM proveedores WHERE nombre = 'Distribuidora Los Altos S.A.'), 'Arroz sÃºper extra 1 kg',                    '7501001000035', 'Bolsa',   21.00,  8.00,  29.00, 15.000, 100.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'Abarrotes'), (SELECT idproveedor FROM proveedores WHERE nombre = 'Distribuidora Los Altos S.A.'), 'AzÃºcar estÃ¡ndar 1 kg',                      '7501001000042', 'Bolsa',   24.00,  8.00,  32.00, 15.000,  90.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'Abarrotes'), (SELECT idproveedor FROM proveedores WHERE nombre = 'Distribuidora Los Altos S.A.'), 'CafÃ© soluble frasco 200 g',                 '7501001000059', 'Frasco',  68.00, 22.00,  90.00,  8.000,  40.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'PapelerÃ­a'), (SELECT idproveedor FROM proveedores WHERE nombre = 'PapelerÃ­a y Oficina del Sur'), 'Cuaderno profesional 100 hojas',            '7502002000018', 'Pieza',   22.00, 10.00,  32.00, 20.000, 120.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'PapelerÃ­a'), (SELECT idproveedor FROM proveedores WHERE nombre = 'PapelerÃ­a y Oficina del Sur'), 'Marcador permanente negro',                 '7502002000025', 'Pieza',   11.50,  6.50,  18.00, 15.000, 100.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'PapelerÃ­a'), (SELECT idproveedor FROM proveedores WHERE nombre = 'PapelerÃ­a y Oficina del Sur'), 'Pluma punto mediano azul (caja 12)',        '7502002000032', 'Caja',    32.00, 13.00,  45.00, 10.000,  60.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'PapelerÃ­a'), (SELECT idproveedor FROM proveedores WHERE nombre = 'PapelerÃ­a y Oficina del Sur'), 'Paquete 500 hojas blancas carta',           '7502002000049', 'Paquete', 78.00, 27.00, 105.00, 10.000,  50.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'Limpieza'), (SELECT idproveedor FROM proveedores WHERE nombre = 'QuÃ­micos y Limpieza Jalisco'), 'Detergente en polvo 1 kg',                  '7503003000015', 'Bolsa',   26.00,  9.00,  35.00, 12.000,  70.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'Limpieza'), (SELECT idproveedor FROM proveedores WHERE nombre = 'QuÃ­micos y Limpieza Jalisco'), 'Cloro multiusos 1 L',                       '7503003000022', 'Botella', 13.00,  6.00,  19.00, 15.000,  80.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'Bebidas y botanas'), (SELECT idproveedor FROM proveedores WHERE nombre = 'Distribuidora Los Altos S.A.'), 'Agua natural 1.5 L (paquete 6)',            '7501001000066', 'Paquete', 36.00, 12.00,  48.00, 10.000,  60.000, 1),
+  ((SELECT idcategoria FROM categorias WHERE nombre = 'PapelerÃ­a'), (SELECT idproveedor FROM proveedores WHERE nombre = 'PapelerÃ­a y Oficina del Sur'), 'Carpeta argollas 1 pulgada (descontinuada)', '7502002000056', 'Pieza', 0.00, 0.00, 0.00, 0.000, 0.000, 0);
+INSERT IGNORE INTO existencias (idproducto, idalmacen, cantidad)
 SELECT
   t.idproducto,
   t.idalmacen,
@@ -314,3 +286,6 @@ INNER JOIN (
   GROUP BY idproducto, idalmacen
 ) k ON k.idproducto = e.idproducto AND k.idalmacen = e.idalmacen
 ORDER BY e.idalmacen, e.idproducto;
+
+INSERT IGNORE INTO schema_migrations (version) VALUES ('001_initial');
+INSERT IGNORE INTO schema_migrations (version) VALUES ('002_unique_proveedor_nombre');

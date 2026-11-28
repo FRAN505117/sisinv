@@ -416,6 +416,7 @@ export default function Usuarios() {
             className="form-control form-control-sm"
             value={formUsuario.nombre}
             onChange={(e) => setFormUsuario({ ...formUsuario, nombre: e.target.value })}
+            maxLength={150}
             required
           />
         </div>
@@ -431,6 +432,7 @@ export default function Usuarios() {
               className="form-control form-control-sm"
               value={formUsuario.usuario}
               onChange={(e) => setFormUsuario({ ...formUsuario, usuario: e.target.value })}
+              maxLength={50}
               required
             />
           </div>
@@ -444,6 +446,7 @@ export default function Usuarios() {
               className="form-control form-control-sm"
               value={formUsuario.correo}
               onChange={(e) => setFormUsuario({ ...formUsuario, correo: e.target.value })}
+              maxLength={150}
               required
             />
           </div>
@@ -497,6 +500,7 @@ export default function Usuarios() {
             className="form-control form-control-sm"
             value={formUsuario.contrasena}
             onChange={(e) => setFormUsuario({ ...formUsuario, contrasena: e.target.value })}
+            maxLength={72}
             required={!formUsuario.idusuario}
           />
         </div>
@@ -521,6 +525,7 @@ export default function Usuarios() {
             className="form-control form-control-sm"
             value={formRol.nombre}
             onChange={(e) => setFormRol({ ...formRol, nombre: e.target.value })}
+            maxLength={100}
             required
           />
         </div>
@@ -534,6 +539,7 @@ export default function Usuarios() {
             className="form-control form-control-sm"
             value={formRol.descripcion}
             onChange={(e) => setFormRol({ ...formRol, descripcion: e.target.value })}
+            maxLength={255}
           />
         </div>
       </Formulario>

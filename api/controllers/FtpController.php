@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Helpers\FtpCliente;
+use App\Helpers\Entrada;
 use App\Helpers\Respuesta;
 use DomainException;
 use RuntimeException;
@@ -23,7 +24,10 @@ class FtpController
 
     public function listar(): void
     {
-        $ruta = trim((string) ($_GET['ruta'] ?? ''));
+        $ruta = Entrada::texto($_GET['ruta'] ?? '', 1024);
+        if ($ruta === null) {
+            Respuesta::error('La ruta debe ser texto UTF-8 de hasta 1024 caracteres', 422);
+        }
         $crear = (string) ($_GET['crear'] ?? '') === '1';
 
         try {
@@ -38,9 +42,12 @@ class FtpController
 
     public function crearCarpeta(): void
     {
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
-        $ruta = trim((string) ($entrada['ruta'] ?? ''));
-        $nombre = trim((string) ($entrada['nombre'] ?? ''));
+        $entrada = Entrada::json();
+        $ruta = Entrada::texto($entrada['ruta'] ?? '', 1024);
+        $nombre = Entrada::texto($entrada['nombre'] ?? null, 255);
+        if ($ruta === null || $nombre === null) {
+            Respuesta::error('La ruta o el nombre de carpeta no son válidos', 422);
+        }
 
         try {
             $ftp = new FtpCliente();
@@ -58,7 +65,10 @@ class FtpController
 
     public function subir(): void
     {
-        $ruta = trim((string) ($_POST['ruta'] ?? ''));
+        $ruta = Entrada::texto($_POST['ruta'] ?? '', 1024);
+        if ($ruta === null) {
+            Respuesta::error('La ruta debe ser texto UTF-8 de hasta 1024 caracteres', 422);
+        }
 
         if (!isset($_FILES['archivo']) || !is_array($_FILES['archivo'])) {
             Respuesta::error('Debes seleccionar un archivo para subir', 422);
@@ -89,7 +99,10 @@ class FtpController
 
     public function descargar(): void
     {
-        $ruta = trim((string) ($_GET['ruta'] ?? ''));
+        $ruta = Entrada::texto($_GET['ruta'] ?? '', 1024);
+        if ($ruta === null) {
+            Respuesta::error('La ruta debe ser texto UTF-8 de hasta 1024 caracteres', 422);
+        }
 
         try {
             $ftp = new FtpCliente();
@@ -111,9 +124,12 @@ class FtpController
 
     public function renombrar(): void
     {
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
-        $ruta = trim((string) ($entrada['ruta'] ?? ''));
-        $nuevoNombre = trim((string) ($entrada['nuevonombre'] ?? ''));
+        $entrada = Entrada::json();
+        $ruta = Entrada::texto($entrada['ruta'] ?? null, 1024);
+        $nuevoNombre = Entrada::texto($entrada['nuevonombre'] ?? null, 255);
+        if ($ruta === null || $nuevoNombre === null) {
+            Respuesta::error('La ruta o el nuevo nombre no son válidos', 422);
+        }
 
         try {
             $ftp = new FtpCliente();
@@ -131,8 +147,11 @@ class FtpController
 
     public function eliminar(): void
     {
-        $ruta = trim((string) ($_GET['ruta'] ?? ''));
-        $tipo = trim((string) ($_GET['tipo'] ?? 'archivo'));
+        $ruta = Entrada::texto($_GET['ruta'] ?? '', 1024);
+        $tipo = $_GET['tipo'] ?? 'archivo';
+        if ($ruta === null || !in_array($tipo, ['archivo', 'carpeta'], true)) {
+            Respuesta::error('La ruta o el tipo de elemento no son válidos', 422);
+        }
 
         try {
             $ftp = new FtpCliente();

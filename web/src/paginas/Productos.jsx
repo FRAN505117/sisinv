@@ -50,8 +50,8 @@ export default function Productos() {
     nombre: '',
     codigobarras: '',
     unidadmedida: 'Pieza',
-    costo: '0',
-    precio: '0',
+    costo: '',
+    precio: '',
     stockminimo: '0',
     stockmaximo: '0',
     activo: 1,
@@ -131,8 +131,8 @@ export default function Productos() {
       nombre: '',
       codigobarras: '',
       unidadmedida: 'Pieza',
-      costo: '0.00',
-      precio: '0.00',
+      costo: '',
+      precio: '',
       stockminimo: '5',
       stockmaximo: '50',
       activo: 1,
@@ -460,6 +460,7 @@ export default function Productos() {
               className="form-control form-control-sm"
               value={form.nombre}
               onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+              maxLength={200}
               required
             />
           </div>
@@ -473,6 +474,7 @@ export default function Productos() {
               className="form-control form-control-sm"
               value={form.codigobarras}
               onChange={(e) => setForm({ ...form, codigobarras: e.target.value })}
+              maxLength={100}
             />
           </div>
         </div>
@@ -532,6 +534,7 @@ export default function Productos() {
               placeholder="Pieza, Kg..."
               value={form.unidadmedida}
               onChange={(e) => setForm({ ...form, unidadmedida: e.target.value })}
+              maxLength={30}
             />
           </div>
         </div>
@@ -546,6 +549,7 @@ export default function Productos() {
               type="number"
               step="0.01"
               min="0"
+              max="9999999999.99"
               className="form-control form-control-sm"
               value={form.costo}
               onChange={(e) => setForm({ ...form, costo: e.target.value })}
@@ -560,7 +564,8 @@ export default function Productos() {
               id="p-precio"
               type="number"
               step="0.01"
-              min="0"
+              min={Number(form.activo) === 1 ? '0.01' : '0'}
+              max="9999999999.99"
               className="form-control form-control-sm"
               value={form.precio}
               onChange={(e) => setForm({ ...form, precio: e.target.value })}
@@ -591,6 +596,7 @@ export default function Productos() {
               type="number"
               step="0.001"
               min="0"
+              max="999999999.999"
               className="form-control form-control-sm"
               value={form.stockminimo}
               onChange={(e) => setForm({ ...form, stockminimo: e.target.value })}
@@ -605,6 +611,7 @@ export default function Productos() {
               type="number"
               step="0.001"
               min="0"
+              max="999999999.999"
               className="form-control form-control-sm"
               value={form.stockmaximo}
               onChange={(e) => setForm({ ...form, stockmaximo: e.target.value })}
