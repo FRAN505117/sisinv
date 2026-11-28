@@ -479,6 +479,7 @@ export default function Catalogos() {
             className="form-control form-control-sm"
             value={formCat.nombre}
             onChange={(e) => setFormCat({ ...formCat, nombre: e.target.value })}
+            maxLength={100}
             required
           />
         </div>
@@ -492,6 +493,7 @@ export default function Catalogos() {
             className="form-control form-control-sm"
             value={formCat.descripcion}
             onChange={(e) => setFormCat({ ...formCat, descripcion: e.target.value })}
+            maxLength={255}
           />
         </div>
       </Formulario>
@@ -515,6 +517,7 @@ export default function Catalogos() {
             className="form-control form-control-sm"
             value={formAlm.nombre}
             onChange={(e) => setFormAlm({ ...formAlm, nombre: e.target.value })}
+            maxLength={100}
             required
           />
         </div>
@@ -528,6 +531,7 @@ export default function Catalogos() {
             className="form-control form-control-sm"
             value={formAlm.ubicacion}
             onChange={(e) => setFormAlm({ ...formAlm, ubicacion: e.target.value })}
+            maxLength={255}
           />
         </div>
         <div className="mb-1">
@@ -565,6 +569,7 @@ export default function Catalogos() {
             className="form-control form-control-sm"
             value={formProv.nombre}
             onChange={(e) => setFormProv({ ...formProv, nombre: e.target.value })}
+            maxLength={150}
             required
           />
         </div>
@@ -578,6 +583,7 @@ export default function Catalogos() {
             className="form-control form-control-sm"
             value={formProv.telefono}
             onChange={(e) => setFormProv({ ...formProv, telefono: e.target.value })}
+            maxLength={30}
           />
         </div>
         <div className="mb-2">
@@ -590,6 +596,7 @@ export default function Catalogos() {
             className="form-control form-control-sm"
             value={formProv.direccion}
             onChange={(e) => setFormProv({ ...formProv, direccion: e.target.value })}
+            maxLength={255}
           />
         </div>
         <div className="mb-1">

@@ -6,6 +6,7 @@ RewriteEngine On
 </FilesMatch>
 
 RewriteRule ^vendor/ - [F,L]
+RewriteRule ^bin/ - [F,L]
 
 # Enviar rutas de la API a index.php
 RewriteCond %{REQUEST_FILENAME} !-f

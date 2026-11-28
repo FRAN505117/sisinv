@@ -92,7 +92,7 @@ class CatalogoDAO
         foreach ($filas as &$fila) {
             $fila['idalmacen'] = (int) $fila['idalmacen'];
             $fila['activo'] = (int) $fila['activo'];
-            $fila['stocktotal'] = (float) $fila['stocktotal'];
+            $fila['stocktotal'] = (string) $fila['stocktotal'];
         }
         return $filas;
     }
@@ -182,6 +182,22 @@ class CatalogoDAO
         $stmt->execute([':id' => $idProveedor]);
         $fila = $stmt->fetch();
         return $fila ?: null;
+    }
+
+    public function existeProveedorPorNombre(string $nombre, ?int $exceptoId = null): bool
+    {
+        $sql = 'SELECT COUNT(*) FROM proveedores WHERE LOWER(TRIM(nombre)) = LOWER(TRIM(:nombre))';
+        if ($exceptoId !== null) {
+            $sql .= ' AND idproveedor <> :excepto';
+        }
+
+        $stmt = $this->pdo->prepare($sql);
+        $params = [':nombre' => $nombre];
+        if ($exceptoId !== null) {
+            $params[':excepto'] = $exceptoId;
+        }
+        $stmt->execute($params);
+        return (int) $stmt->fetchColumn() > 0;
     }
 
     public function crearProveedor(string $nombre, ?string $telefono, ?string $direccion, int $activo = 1): int
@@ -309,13 +325,13 @@ class CatalogoDAO
             $fila['idproducto'] = (int) $fila['idproducto'];
             $fila['idcategoria'] = (int) $fila['idcategoria'];
             $fila['idproveedor'] = $fila['idproveedor'] !== null ? (int) $fila['idproveedor'] : null;
-            $fila['costo'] = (float) $fila['costo'];
-            $fila['ganancia'] = (float) $fila['ganancia'];
-            $fila['precio'] = (float) $fila['precio'];
-            $fila['stockminimo'] = (float) $fila['stockminimo'];
-            $fila['stockmaximo'] = (float) $fila['stockmaximo'];
+            $fila['costo'] = (string) $fila['costo'];
+            $fila['ganancia'] = (string) $fila['ganancia'];
+            $fila['precio'] = (string) $fila['precio'];
+            $fila['stockminimo'] = (string) $fila['stockminimo'];
+            $fila['stockmaximo'] = (string) $fila['stockmaximo'];
             $fila['activo'] = (int) $fila['activo'];
-            $fila['stocktotal'] = (float) $fila['stocktotal'];
+            $fila['stocktotal'] = (string) $fila['stocktotal'];
             $fila['almacenesbajo'] = (int) $fila['almacenesbajo'];
         }
 
@@ -439,7 +455,7 @@ class CatalogoDAO
         foreach ($filas as &$fila) {
             $fila['idalmacen'] = (int) $fila['idalmacen'];
             $fila['activo'] = (int) $fila['activo'];
-            $fila['cantidad'] = (float) $fila['cantidad'];
+            $fila['cantidad'] = (string) $fila['cantidad'];
         }
 
         return $filas;

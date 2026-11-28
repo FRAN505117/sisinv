@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Helpers\Entrada;
 use App\Helpers\Respuesta;
+use App\Helpers\Sesion;
+use App\Dao\CatalogoDAO;
 
 class PreferenciasController
 {
@@ -28,23 +31,44 @@ class PreferenciasController
 
     public function guardar(): void
     {
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
+        $entrada = Entrada::json();
 
-        $tema = in_array(($entrada['tema'] ?? ''), ['claro', 'oscuro'], true)
-            ? (string) $entrada['tema']
-            : self::DEFAULTS['tema'];
-
-        $filas = (int) ($entrada['filaspagina'] ?? self::DEFAULTS['filaspagina']);
-        if (!in_array($filas, [5, 10, 20, 50], true)) {
-            $filas = self::DEFAULTS['filaspagina'];
+        $tema = array_key_exists('tema', $entrada) ? $entrada['tema'] : self::DEFAULTS['tema'];
+        if (!is_string($tema) || !in_array($tema, ['claro', 'oscuro'], true)) {
+            Respuesta::error('El tema debe ser claro u oscuro', 422);
         }
 
-        $almacenRaw = trim((string) ($entrada['ultimoalmacen'] ?? ''));
-        $ultimoAlmacen = ($almacenRaw !== '' && ctype_digit($almacenRaw) && (int) $almacenRaw > 0)
-            ? $almacenRaw
-            : '';
+        $filasRaw = array_key_exists('filaspagina', $entrada)
+            ? $entrada['filaspagina']
+            : self::DEFAULTS['filaspagina'];
+        if (!in_array($filasRaw, [5, 10, 20, 50, '5', '10', '20', '50'], true)) {
+            Respuesta::error('Las filas por página deben ser 5, 10, 20 o 50', 422);
+        }
+        $filas = (int) $filasRaw;
 
-        $compacto = !empty($entrada['compacto']) ? 1 : 0;
+        $almacenRaw = array_key_exists('ultimoalmacen', $entrada) ? $entrada['ultimoalmacen'] : '';
+        if (!is_string($almacenRaw) && !is_int($almacenRaw)) {
+            Respuesta::error('El almacén predeterminado debe ser un identificador entero positivo', 422);
+        }
+        $almacenTexto = trim((string) $almacenRaw);
+        $ultimoAlmacen = '';
+        if ($almacenTexto !== '') {
+            $idAlmacen = Entrada::enteroPositivo($almacenTexto);
+            if ($idAlmacen === null) {
+                Respuesta::error('El almacén predeterminado debe ser un identificador entero positivo', 422);
+            }
+            $almacen = (new CatalogoDAO())->buscarAlmacenPorId($idAlmacen);
+            if (!$almacen || (int) $almacen['activo'] !== 1) {
+                Respuesta::error('El almacén predeterminado no existe o está inactivo', 422);
+            }
+            $ultimoAlmacen = (string) $idAlmacen;
+        }
+
+        $compactoRaw = array_key_exists('compacto', $entrada) ? $entrada['compacto'] : 0;
+        if (!in_array($compactoRaw, [true, false, 0, 1, '0', '1'], true)) {
+            Respuesta::error('La opción compacto debe ser booleana', 422);
+        }
+        $compacto = in_array($compactoRaw, [true, 1, '1'], true) ? 1 : 0;
 
         $expira = time() + self::DURACION_SEGUNDOS;
 
@@ -110,7 +134,7 @@ class PreferenciasController
         setcookie($nombre, $valor, [
             'expires' => $expira,
             'path' => '/',
-            'secure' => false,
+            'secure' => Sesion::esHttps(),
             'httponly' => false,
             'samesite' => 'Lax',
         ]);

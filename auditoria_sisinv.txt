@@ -1,0 +1,156 @@
+AUDITORIA TECNICA DE SISINV
+Fecha: 2026-11-28
+Alcance: codigo propio de React/Vite, API PHP, DAOs, configuracion y database/schema.sql.
+Se excluyeron api/vendor, dependencias de web y archivos binarios/compilados.
+No se modifico codigo de la aplicacion ni se ejecuto database/schema.sql: ese archivo
+contiene una instruccion DROP DATABASE y no debe probarse contra una base con datos.
+
+1. AUDITORIA DE VALIDACION DE DATOS E INTEGRIDAD
+
+Se revisaron los formularios y las rutas de entrada de autenticacion, usuarios/roles,
+catalogos, productos, movimientos, preferencias, FTP y reportes. Los IDs BIGINT son
+adecuados para identificadores; no deben convertirse a INT sin revisar limites. Las
+cantidades y niveles de inventario usan DECIMAL(12,3), coherente con unidades
+fraccionables (kg, litros); los precios y costos usan DECIMAL(12,2), coherente con
+moneda. No se recomienda cambiar cantidades a enteros. Si se conserva esa precision,
+el backend debe rechazar en vez de redondear entradas con precision excedente y debe
+limitar valores al rango de la columna.
+
+El DAO de movimientos usa transaccion, bloqueo de existencias y comprobacion de stock
+antes de registrar salidas/transferencias; la BD tambien declara CHECK para cantidad
+no negativa y cantidad de detalle mayor que cero. Estas protecciones deben conservarse
+y probarse concurrentemente. La auditoria tambien detecto que el esquema SQL no puede
+importarse tal como esta por una fila de semilla corrupta y que su primera instruccion
+puede destruir la base existente. Los principales defectos de validacion son conversiones
+permisivas a int/float, limites de cadena incompletos, coercion de banderas y un
+mensaje de movimiento truncado silenciosamente. Los IDs/codigos/correos con UNIQUE
+deben seguir produciendo conflicto controlado; los proveedores no tienen clave unica.
+Los hallazgos ejecutables estan en la seccion 3.
+
+2. AUDITORIA DE SEGURIDAD PARA DESPLIEGUE EN SERVIDOR
+
+Los DAOs consultados usan PDO y parametros preparados para valores; las condiciones
+dinamicas de filtros se construyen desde fragmentos SQL fijos. React muestra datos
+mediante interpolacion JSX ordinaria y la plantilla PDF usa escape HTML. No se
+identifico en esos flujos una concatenacion SQL directa demostrable. La sesion se
+regenera al autenticar y la cookie de sesion es HttpOnly/SameSite=Lax. Aun asi, hay
+hallazgos de secretos, acceso HTTP directo a archivos privados, configuracion de
+produccion, autorizacion y transporte FTP que deben corregirse antes de publicar.
+No se debe considerar el control visual de React como autorizacion: la API debe
+verificar permiso y validar cada dato de forma independiente.
+Los hallazgos ejecutables estan en la seccion 3.
+
+3. PLAN DE ACCION TECNICO SECUENCIAL (CRITICA A BAJA)
+
+1. [ID y Severidad]: [DB-01 | CRITICA]
+2. Ubicacion exacta: database/schema.sql:1-5, en particular DROP DATABASE IF EXISTS sisinv.
+3. Descripcion del fallo y riesgo: importar el esquema elimina sin recuperacion la base sisinv existente y la vuelve a crear. Una importacion en un servidor con datos puede borrar todo el inventario.
+4. Instruccion de correccion para IA: quitar DROP DATABASE, CREATE DATABASE y USE sisinv hard-coded del esquema de despliegue. Convertir el archivo en migraciones idempotentes/versionadas que operen sobre una base seleccionada por configuracion. Poner cualquier reset de desarrollo en un script separado con confirmacion explicita, bloqueo de APP_ENV=produccion y nombre de base de pruebas obligatorio. No devolver exito si la migracion falla; registrar error y terminar con codigo distinto de cero.
+5. Plan de pruebas (QA): en una instancia MySQL desechable, crear sisinv_qa_guard y una tabla sentinel con una fila; ejecutar las migraciones corregidas apuntando a una base de pruebas y verificar que sentinel permanece intacta. Ejecutar el script de reset con APP_ENV=produccion y comprobar que aborta sin modificar datos. No ejecutar el esquema actual contra una base de datos real.
+
+1. [ID y Severidad]: [SEC-01 | CRITICA]
+2. Ubicacion exacta: api/.env.example:14-15.
+3. Descripcion del fallo y riesgo: el ejemplo versionado contiene valores con apariencia de credenciales SMTP reales, incluido un secreto de larga entropia, en lugar de marcadores de posicion. Si son credenciales vigentes permiten enviar correo usando la cuenta del proyecto; aunque ya no funcionen, quedaron expuestas en el historial.
+4. Instruccion de correccion para IA: revocar inmediatamente la credencial SMTP expuesta y emitir una nueva. Reemplazar en api/.env.example usuario/clave por valores vacios o marcadores no utilizables; conservar los valores reales solo en variables de entorno/secret manager fuera del repositorio y fuera del document root. Agregar escaneo de secretos a CI y hacer que el arranque de produccion falle si faltan secretos requeridos. No copiar ni imprimir secretos en logs o respuestas HTTP.
+5. Plan de pruebas (QA): ejecutar git grep -n -E 'MAIL_PASS=|MAIL_USER=' -- api/.env.example y verificar que solo hay marcadores no validos; ejecutar un escaner de secretos sobre el repositorio y su historial. Probar envio SMTP en staging con secretos inyectados por entorno y confirmar que un secreto ausente produce error interno registrado, sin exponer valor ni detalle SMTP al cliente.
+
+1. [ID y Severidad]: [DB-02 | CRITICA]
+2. Ubicacion exacta: database/schema.sql:216-221, fila del producto "Carpeta argollas..." y bloque de INSERT INTO usuarios.
+3. Descripcion del fallo y riesgo: la ultima fila del INSERT de productos esta corrupta: tras el valor de unidad aparece texto que no es SQL ni pertenece a la tupla, incluyendo material parecido a una credencial. La importacion falla antes de completar semillas; ademas, las cuentas de ejemplo comparten el mismo hash de contrasena y no tienen un flujo de cambio inicial.
+4. Instruccion de correccion para IA: reconstruir la tupla final con los 11 valores/columnas de productos, cerrar el INSERT con sintaxis SQL valida y eliminar completamente de esa fila cualquier texto de contrasena/codigo ajeno al esquema. Revisar todas las semillas y retirar cuentas con contrasenas compartidas o publicadas; crear el primer administrador mediante comando de bootstrap que solicite una clave individual, la almacene con password_hash y obligue a cambiarla. Mantener las contrasenas fuera del SQL versionado.
+5. Plan de pruebas (QA): importar el esquema corregido en una base desechable usando cmd.exe /c "mysql --default-character-set=utf8mb4 sisinv_qa < database\schema.sql" y exigir codigo de salida 0. Verificar los conteos de filas esperados y que productos tiene 13 filas. Buscar en database/schema.sql patrones de hashes/cadenas de contrasena y confirmar que no existen credenciales reutilizables. Probar login inicial con una cuenta temporal, cambio obligatorio y rechazo de la clave temporal despues del cambio.
+
+1. [ID y Severidad]: [SEC-02 | ALTA]
+2. Ubicacion exacta: ftp_storage/ (directorio y archivos); configuracion Apache del document root.
+3. Descripcion del fallo y riesgo: el directorio y sus archivos se sirven directamente por Apache sin sesion: GET /sisinv/ftp_storage/ lista archivos y PDF/JPG responden 200 sin autenticacion. Las evidencias e informes pueden contener inventario o datos internos.
+4. Instruccion de correccion para IA: mover almacenamiento fuera del document root y permitir descarga solo mediante endpoint autenticado y autorizado; alternativamente denegar acceso con Apache Require all denied y Options -Indexes. Para descargas autenticadas validar permiso por solicitud, detectar tipo real del archivo y enviar Content-Disposition: attachment, X-Content-Type-Options: nosniff y CSP restrictiva. No confiar solo en extension.
+5. Plan de pruebas (QA): sin cookies, solicitar curl.exe -i http://localhost/sisinv/ftp_storage/ y curl.exe -i http://localhost/sisinv/ftp_storage/IMG-20220930-WA0022.jpg; ambos deben responder 403/404 y no mostrar listado/contenido. Con usuario sin archivos.gestionar probar /api/ftp/descargar y esperar 403; usuario autorizado descarga como attachment con nosniff. Probar tambien un archivo con extension/MIME falso en staging.
+
+1. [ID y Severidad]: [SEC-03 | ALTA]
+2. Ubicacion exacta: api/index.php:40 y 105; api/controllers/ReportesController.php:53-70; database/schema.sql:168-179.
+3. Descripcion del fallo y riesgo: /reportes/exportar exige reportes.ver aunque existe el permiso reportes.exportar y se asigna por separado. Ademas /dashboard no exige permiso funcional y expone resumen de existencias, valores y movimientos a cualquier usuario autenticado.
+4. Instruccion de correccion para IA: exigir reportes.exportar en GET /reportes/exportar. Exigir reportes.ver en GET /dashboard o separar sus datos por permisos minimos (por ejemplo, movimientos.ver y productos.ver) sin devolver campos no autorizados. Mantener HTTP 401 para no autenticado y 403 para autenticado sin permiso; no confiar en ocultar botones React.
+5. Plan de pruebas (QA): crear usuarios: reportes.ver sin reportes.exportar, otro con reportes.exportar y otro sin permisos de reporte. Solicitar /reportes/exportar?formato=pdf y xlsx: primero 403, autorizado 200 y no autenticado 401. Solicitar /dashboard con rol sin permisos de datos y verificar 403 o respuesta limitada a su permiso. Invocar las URLs directamente, sin usar la interfaz.
+
+1. [ID y Severidad]: [VAL-01 | MEDIA]
+2. Ubicacion exacta: api/models/Producto.php:17-61; api/controllers/MovimientosController.php:46-121; api/dao/MovimientoDAO.php:184-211; web/src/paginas/Productos.jsx:450-610; web/src/paginas/Movimientos.jsx:640-690.
+3. Descripcion del fallo y riesgo: el servidor convierte datos sin validar primero su tipo: Producto redondea (float) a 2/3 decimales y cantidad de movimiento se castea/redondea a float. Cadenas no numericas, null, booleanos o arreglos pueden transformarse en cero/uno o causar errores; decimales excedentes se alteran silenciosamente; valores infinitos/fuera de DECIMAL(12,2)/(12,3) pueden producir error 500. Los inputs HTML no protegen llamadas directas.
+4. Instruccion de correccion para IA: antes del cast exigir escalares numericos con formato decimal permitido; rechazar arrays, booleanos, null en campos requeridos, NaN/INF, notacion exponencial si no forma parte del contrato, precision excedente y valores fuera de DECIMAL(12,2) o DECIMAL(12,3). Validar en Producto::validar y en MovimientosController antes de abrir la transaccion; no redondear entradas invalidas. Para dinero mantener DECIMAL y calculo decimal (sin convertir valores de persistencia a float para sumas monetarias). En React conservar step/min/max como ayuda, pero reflejar errores 422 del backend. Responder 422 con campo y mensaje claro.
+5. Plan de pruebas (QA): autenticado, enviar a POST /productos costo "abc", precio null, precio 1.239, precio 10000000000.00 y stockminimo "NaN"; todos deben responder 422 sin crear fila. En POST /movimientos enviar cantidades "NaN", [], true, -1, 1.2345 y 1000000000.000; todos deben responder 422 y no cambiar existencias. Enviar cantidad 0.125 cuando el producto/unidad lo permita y confirmar HTTP 201 y existencias exactas a tres decimales. Verificar montos limite aceptados y rechazados junto al valor persistido, sin redondeo silencioso.
+
+1. [ID y Severidad]: [VAL-02 | MEDIA]
+2. Ubicacion exacta: api/controllers/MovimientosController.php:54-121; api/dao/MovimientoDAO.php:184-386; database/schema.sql:106-149; web/src/paginas/Movimientos.jsx:150-240 y 640-690.
+3. Descripcion del fallo y riesgo: el controlador no valida que cada elemento de detalles sea un objeto/arreglo con campos requeridos ni limita el numero de lineas del request. La coercion permite IDs mal formados y cantidades invalidas. El DAO si verifica stock disponible bajo bloqueo transaccional, pero esa invariancia debe probarse para evitar regresiones y el usuario no debe perder precision al registrar.
+4. Instruccion de correccion para IA: exigir detalles como lista no vacia, con maximo definido (por ejemplo 100 lineas por movimiento), cada linea objeto con ID entero positivo existente y cantidad decimal positiva dentro del rango/escala. Consolidar productos duplicados solo despues de validar cada linea y validar el total consolidado. Conservar FOR UPDATE, validacion de existencia y rollback; anadir CHECK para cantidades, importes y limites de inventario que sean compatibles con MySQL/MariaDB desplegados. Errores de forma/precision: 422; stock insuficiente/conflicto de concurrencia: 409; nunca guardar encabezado/detalle parcial.
+5. Plan de pruebas (QA): en staging enviar detalles [], un elemento string, {idproducto:"1x",cantidad:1}, mas de 100 lineas, producto duplicado cuya suma excede stock y salida de 999999 unidades. Deben dar 422 para forma/limite o 409 para stock, sin folio ni cambio de stock. Enviar simultaneamente dos salidas cuyo total supere existencias: solo la que cabe puede confirmar; la otra debe ser 409. Para caso valido, comprobar una sola fila por producto consolidado y consistencia entre existencias y suma de movimientos.
+
+1. [ID y Severidad]: [VAL-03 | MEDIA]
+2. Ubicacion exacta: api/controllers/CatalogosController.php:22-245 y 289-360; api/controllers/UsuariosController.php:21-50 y 153-205; api/models/Usuario.php:18-38; database/schema.sql:33-100 y 122; formularios web/src/paginas/Catalogos.jsx:470-590, Productos.jsx:450-530 y Usuarios.jsx:405-540.
+3. Descripcion del fallo y riesgo: varios campos solo verifican minimo/no vacio y carecen de limite maximo en PHP y en los formularios. La BD limita VARCHAR (por ejemplo nombre de producto 200, codigo 100, unidad 30, categorias/almacenes 100, proveedor 150, telefono 30, descripciones/motivo 255, correo 150), por lo que entradas largas pueden truncarse o acabar como HTTP 500 segun el modo SQL. Usuario::validar acepta nombre personal compuesto solo por digitos; proveedores no tienen restriccion de duplicidad de nombre.
+4. Instruccion de correccion para IA: crear reglas centrales por campo alineadas con esquema y aplicar en altas/ediciones: trim, vacio, UTF-8 valido, longitud maxima en caracteres y formato por dominio. Cambiar correo a VARCHAR(254) o imponer el limite documentado de 150 de forma explicita; agregar maxLength equivalente en React sin tratarlo como control de servidor. Exigir al menos una letra Unicode en nombre de persona; permitir digitos en SKU/codigo y en nombres de producto cuando sean validos para negocio. Para proveedores, definir clave unica de negocio: si el nombre legal es unico, normalizar y agregar UNIQUE con migracion previa de duplicados; de lo contrario, agregar identificador fiscal y hacerlo unico. En exceso responder 422; duplicado responder 409.
+5. Plan de pruebas (QA): enviar producto nombre de 201 caracteres, codigo de 101, unidad de 31; categoria/almacen de 101; proveedor de 151, telefono de 31, descripcion y motivo de 256; correo de 151 (o 255 si se migra a 254). Cada caso fuera del contrato debe dar 422 sin truncar ni crear fila; longitud maxima valida debe persistir igual. Probar usuario nombre "123456" y exigir 422; probar nombres con acentos y apostrofes validos y verificar round-trip UTF-8. Repetir altas con proveedor duplicado y comprobar 409 si la clave definida es unica.
+
+1. [ID y Severidad]: [VAL-04 | MEDIA]
+2. Ubicacion exacta: api/models/Producto.php:33-61; database/schema.sql:92-100; web/src/paginas/Productos.jsx:130-160 y 540-570.
+3. Descripcion del fallo y riesgo: precio y costo se inicializan en cero y la validacion solo rechaza valores negativos; un producto activo con precio de venta cero se acepta y afecta inventario valorizado, reportes y decisiones de reposicion. El formulario tambien inicia campos monetarios en cero.
+4. Instruccion de correccion para IA: definir regla de negocio explicita: precio de venta debe ser > 0 para producto activo, salvo estado/indicador "gratuito" auditado; costo puede ser cero solo con excepcion de producto sin costo documentada. Validar en backend y reflejarlo en formulario; agregar CHECK compatible con el estado o validar en transaccion al activar. Mantener HTTP 422 para precio/costo fuera de regla y actualizar valores por defecto para forzar ingreso.
+5. Plan de pruebas (QA): crear y actualizar producto activo con precio 0 y -0.01; ambos deben devolver 422 y no alterar el registro. Probar precio positivo 0.01 como valido. Si se incorpora excepcion gratuita, probar que solo un usuario autorizado puede activarla y que el reporte la identifica sin tratarla como dato accidental.
+
+1. [ID y Severidad]: [VAL-05 | MEDIA]
+2. Ubicacion exacta: api/controllers/MovimientosController.php:93-98; database/schema.sql:122; web/src/paginas/Movimientos.jsx:596-608.
+3. Descripcion del fallo y riesgo: motivo se recorta con mb_substr a 255 caracteres en vez de rechazar exceso; la referencia de factura/merma puede perder su parte final sin aviso y la API responde como si hubiera guardado el texto completo.
+4. Instruccion de correccion para IA: eliminar truncamiento silencioso. Tras trim, validar UTF-8 y longitud <=255; si excede responder 422 con "El motivo no debe exceder 255 caracteres". Agregar maxLength=255 al formulario como ayuda y preservar texto exacto aceptado.
+5. Plan de pruebas (QA): registrar movimiento con motivo de 255 caracteres y comprobar round-trip exacto. Enviar 256 y 1000 caracteres por API directa; esperar 422, sin movimiento ni cambios de stock. Probar texto con acentos y emoji para contar caracteres Unicode y no bytes.
+
+1. [ID y Severidad]: [VAL-06 | MEDIA]
+2. Ubicacion exacta: api/controllers/CatalogosController.php:108-110, 142-144, 202-204 y 234-236; api/controllers/UsuariosController.php:153-160, 192-193 y 242-270; api/models/Producto.php:47-61; api/models/Usuario.php:20-35; api/controllers/PreferenciasController.php:25-51.
+3. Descripcion del fallo y riesgo: varios campos enumerados se convierten permisivamente. CatalogosController transforma cualquier activo distinto de 1 en 0; Producto/Usuario castea activo sin limitarlo a 0/1; IDs se convierten con (int), por lo que "1x" o "1.8" puede apuntar al ID 1. La lista de permisos tambien convierte silenciosamente valores a int, y preferencias sustituye entradas invalidas por defaults, devolviendo exito aparente.
+4. Instruccion de correccion para IA: validar antes de convertir. IDs de ruta/query/body deben ser enteros decimales positivos en rango; activo solo int 0/1; permisos una lista de IDs enteros positivos existentes sin conversion ni descarte silencioso. Tema/filas y almacen deben validarse contra enum y almacen existente/activo. JSON mal formado responder 400; cuerpo de tipo/forma invalida y enum invalido responder 422 con campo afectado. No persistir valores por defecto cuando el cliente envio un valor invalido.
+5. Plan de pruebas (QA): invocar /productos/1.5, actualizar producto con idcategoria "1abc", enviar activo=2 a /usuarios y /almacenes, permisos=["x",999999] y ultimoalmacen="999999". Esperar 400 para ID de ruta mal formado, 422 para cuerpo/query invalido y 404 solo para entero valido inexistente. Verificar que no se cambia a inactivo ni se guarda cookie por sustitucion silenciosa. Enviar JSON roto "{" y esperar 400 JSON estandar.
+
+1. [ID y Severidad]: [SEC-04 | MEDIA]
+2. Ubicacion exacta: database/schema.sql:1-316; .git/HEAD; web/.env:1; configuracion Apache del document root.
+3. Descripcion del fallo y riesgo: Apache sirve directamente el esquema SQL, metadatos Git y web/.env. El SQL revela estructura, semillas, hashes y DROP DATABASE; .git expone referencias/historial. web/.env hoy solo declara VITE_API_URL, pero su publicacion muestra que archivos de entorno no estan excluidos del acceso HTTP. .gitignore no controla Apache.
+4. Instruccion de correccion para IA: desplegar solo web/dist y api publicable bajo document roots separados; mantener database/, .git/, archivos .env, respaldos y tooling fuera del document root. Añadir reglas Apache explicitas que denieguen .git/.svn/.hg, .env, .sql, dumps, respaldos y source maps. No depender unicamente de .htaccess dentro de api.
+5. Plan de pruebas (QA): sin sesion ejecutar curl.exe -i http://localhost/sisinv/database/schema.sql, curl.exe -i http://localhost/sisinv/.git/HEAD y curl.exe -i http://localhost/sisinv/web/.env; cada respuesta debe ser 403/404 sin cuerpo sensible. Probar tambien .git/config, database/, api/.env y *.sql; ejecutar scanner de secretos y revisar el document root desplegado.
+
+1. [ID y Severidad]: [SEC-05 | MEDIA]
+2. Ubicacion exacta: api/index.php:23-29; api/.env.example:1-2.
+3. Descripcion del fallo y riesgo: cualquier APP_ENV distinto exactamente de "produccion" hace que el manejador de excepciones devuelva al cliente e->getMessage(). La plantilla configura desarrollo, y una variable olvidada en un hosting puede revelar SQL, rutas internas o detalles de servicios.
+4. Instruccion de correccion para IA: usar respuesta generica por defecto y permitir mensajes detallados solo en desarrollo local validado. En produccion devolver siempre HTTP 500 con JSON {"ok":false,"error":"Error interno del servidor"}; registrar el detalle unicamente en logs protegidos, con rotacion y sin contrasenas/tokens. Requerir APP_ENV=produccion y APP_URL HTTPS en la validacion de configuracion de despliegue.
+5. Plan de pruebas (QA): con APP_ENV=produccion, provocar en staging una excepcion controlada y comprobar HTTP 500 con el mensaje generico, sin ruta, SQL ni stack trace. Repetir con APP_ENV ausente o valor desconocido y confirmar comportamiento cerrado. Con APP_ENV=desarrollo local comprobar que el detalle solo aparece en el entorno de desarrollo.
+
+1. [ID y Severidad]: [SEC-06 | MEDIA]
+2. Ubicacion exacta: api/helpers/FtpCliente.php:36 y 46-58; api/.env.example:20-21 (y api/.env local, no versionado).
+3. Descripcion del fallo y riesgo: el cliente FTP lee FTP_ROOT pero la configuracion declara FTP_RAIZ; con la plantilla actual cae al default "/" y no aplica la raiz esperada. Ademas ftp_connect/ftp_login transmiten credenciales y archivos sin cifrado, exponiendolos a captura o alteracion en redes no confiables.
+4. Instruccion de correccion para IA: unificar nombre de variable (FTP_ROOT) en parser, plantilla y despliegue, validar que no sea vacia y fijar una raiz confinada por una cuenta FTP enjaulada. Reemplazar FTP plano por SFTP o FTPS con validacion de certificado; rechazar configuracion de produccion sin transporte cifrado. Respuestas de validacion/ruta 400/422, servicio no disponible 503, sin incluir credenciales.
+5. Plan de pruebas (QA): configurar staging con raiz /sisinv-evidencias y comprobar listar/subir/renombrar/eliminar dentro de ella. Intentar ../, ruta absoluta y directorio hermano; todos deben responder 400/422 y no afectar archivos externos. Capturar trafico o usar prueba FTPS/SFTP para confirmar que credenciales/contenido no viajan en claro y que certificado invalido se rechaza.
+
+1. [ID y Severidad]: [VAL-07 | BAJA]
+2. Ubicacion exacta: database/schema.sql:68-75; api/controllers/CatalogosController.php:196-245; web/src/paginas/Catalogos.jsx:554-590.
+3. Descripcion del fallo y riesgo: proveedores permite insertar nombres repetidos: la tabla no tiene UNIQUE y las rutas no buscan duplicados. Se generan registros ambiguos para seleccionar proveedores y se dificulta reconciliar compras.
+4. Instruccion de correccion para IA: despues de decidir la clave de negocio de VAL-03, agregar restriccion UNIQUE normalizada y traduccion de SQLSTATE 23000 a HTTP 409 con mensaje "Ya existe un proveedor con ese identificador". No imponer UNIQUE por nombre si legalmente dos proveedores pueden compartirlo; en ese caso usar RFC/identificador fiscal unico y validar ese campo en alta/edicion.
+5. Plan de pruebas (QA): en base de pruebas crear dos proveedores con la misma clave normalizada en diferente capitalizacion/espacios; segunda alta y actualizacion deben devolver 409. Probar dos proveedores distintos con identificadores fiscales distintos y confirmar HTTP 201.
+
+4. SUITE DE PRUEBAS AUTOMATIZADAS
+
+Estado observado: web/package.json solo define dev/build/preview; no hay suite frontend/API en el repositorio. El workflow .github/workflows/ci.yml ejecuta composer validate --strict, php -l y npm ci/npm run build, pero no pruebas de endpoints ni de reglas de negocio. Durante esta auditoria pasaron el lint PHP de api (sin errores de sintaxis; PHP emitio avisos por openssl y ftp cargados dos veces) y npm run build. No se ejecuto ninguna importacion SQL ni se escribio en una BD.
+
+Instrucciones para el agente que implemente los parches:
+
+1. Crear qa/test_endpoints.py usando unittest y biblioteca estandar urllib.request/http.cookiejar (sin instalar dependencias). Leer SISINV_BASE_URL, SISINV_USER y SISINV_PASSWORD del entorno; no guardar credenciales en el repositorio. Requerir una instancia de staging con base desechable y FTP de prueba. Autenticar una vez y conservar cookies de sesion.
+2. Construir fixtures con prefijo qa_<uuid>, crear categorias, almacenes, proveedor, producto y usuario/rol de prueba por API; limpiar los catalogos al finalizar. Para movimientos, usar una BD desechable restaurable porque el historial es inmutable. Nunca ejecutar pruebas destructivas contra produccion.
+3. Cubrir todas las rutas registradas en api/index.php: login/logout/olvide/restablecer/cambiar/me; dashboard y preferencias; CRUD usuarios/roles/permisos; CRUD categorias/almacenes/proveedores/productos y existencias; listar/detalle/crear movimientos; estado/listar/carpeta/subir/descargar/renombrar/eliminar FTP; datos/exportar PDF/XLSX. Para cada mutacion probar caso valido, no autenticado (401), permiso insuficiente (403), cuerpo invalido (400/422), recurso inexistente (404) y conflicto duplicado/regla de negocio (409) cuando corresponda.
+4. Incluir pruebas automatizadas de las entradas concretas descritas en cada Plan de pruebas de la seccion 3; comprobar no solo status sino JSON {ok,error/datos}, ausencia de filas parciales y valores exactos de stock/montos antes y despues. Incluir prueba concurrente de dos salidas para demostrar que no hay sobreventa.
+5. Añadir comprobaciones de XSS almacenado con nombres/motivos como <img src=x onerror=alert(1)> y verificar que se muestran como texto en React/PDF; comprobar exportacion de cadenas iniciadas por =, +, - o @ para evitar formulas ejecutables en hojas de calculo. Añadir escaneo de secretos y verificacion de permisos por rol.
+6. Ejecutar desde PowerShell:
+   $env:SISINV_BASE_URL='http://localhost/sisinv/api'
+   $env:SISINV_USER='usuario_de_staging'
+   $env:SISINV_PASSWORD='clave_de_staging'
+   python -m unittest discover -s qa -p 'test_*.py' -v
+   Push-Location web; npm run build; Pop-Location
+   composer validate --strict --working-dir=api
+   Get-ChildItem api -Recurse -Filter *.php | Where-Object { $_.FullName -notmatch '\\vendor\\' } | ForEach-Object { php -l $_.FullName }
+   composer audit --working-dir=api
+   Push-Location web; npm audit --omit=dev; Pop-Location
+7. El agente debe informar el resultado exacto de cada comando, conservar logs sin secretos y no declarar completa la auditoria si falla cualquier prueba de integridad, autorizacion, importacion en BD desechable o build.

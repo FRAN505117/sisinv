@@ -225,8 +225,8 @@ export default function Movimientos() {
         idproveedor: form.tipo === 'entrada' ? form.idproveedor : null,
         motivo: motivoFinal,
         detalles: form.detalles.map((d) => ({
-          idproducto: Number(d.idproducto),
-          cantidad: Number(d.cantidad),
+          idproducto: d.idproducto,
+          cantidad: d.cantidad,
         })),
       };
 
@@ -606,6 +606,7 @@ export default function Movimientos() {
               placeholder="Ej. Compra factura #402, Surtido semanal o Merma: producto dañado"
               value={form.motivo}
               onChange={(e) => setForm({ ...form, motivo: e.target.value })}
+              maxLength={255}
             />
           </div>
 
@@ -633,6 +634,7 @@ export default function Movimientos() {
             type="button"
             className="btn btn-outline-secondary btn-sm"
             onClick={agregarLinea}
+            disabled={form.detalles.length >= 100}
           >
             <i className="bi bi-plus-lg me-1" />
             Agregar línea
@@ -680,6 +682,7 @@ export default function Movimientos() {
                         type="number"
                         step="0.001"
                         min="0.001"
+                        max="999999999.999"
                         className="form-control form-control-sm text-end"
                         value={linea.cantidad}
                         onChange={(e) => actualizarLinea(idx, 'cantidad', e.target.value)}
