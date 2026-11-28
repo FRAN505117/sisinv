@@ -103,6 +103,10 @@ export default function Login({ modoInicial = 'login' }) {
       setError('Falta el token de recuperación en el enlace.');
       return;
     }
+    if (!/^[a-fA-F0-9]{64}$/.test(tokenUrl)) {
+      setError('El enlace contiene un token de recuperación inválido.');
+      return;
+    }
 
     if (nuevaClave !== confirmarClave) {
       setError('Las contraseñas no coinciden.');
@@ -190,9 +194,12 @@ export default function Login({ modoInicial = 'login' }) {
                   className="form-control"
                   value={credencial}
                   onChange={(e) => setCredencial(e.target.value)}
+                  maxLength={150}
+                  title="El usuario o correo no debe exceder 150 caracteres."
                   autoComplete="username"
                   required
                 />
+                <div className="form-text small">Máximo 150 caracteres.</div>
               </div>
 
               <div className="mb-3">
@@ -205,9 +212,12 @@ export default function Login({ modoInicial = 'login' }) {
                   className="form-control"
                   value={contrasena}
                   onChange={(e) => setContrasena(e.target.value)}
+                  maxLength={128}
+                  title="La contraseña no debe exceder 128 caracteres."
                   autoComplete="current-password"
                   required
                 />
+                <div className="form-text small">Máximo 128 caracteres.</div>
               </div>
 
               <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-3">
@@ -258,6 +268,8 @@ export default function Login({ modoInicial = 'login' }) {
                   className="form-control"
                   value={correoRecuperar}
                   onChange={(e) => setCorreoRecuperar(e.target.value)}
+                  maxLength={150}
+                  title="El correo no debe exceder 150 caracteres."
                   required
                 />
               </div>
@@ -292,8 +304,13 @@ export default function Login({ modoInicial = 'login' }) {
                   className="form-control"
                   value={nuevaClave}
                   onChange={(e) => setNuevaClave(e.target.value)}
+                  minLength={8}
+                  maxLength={128}
+                  pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,128}"
+                  title="Debe tener al menos 8 caracteres, una mayúscula, una minúscula y un dígito."
                   required
                 />
+                <div className="form-text small">Al menos 8 caracteres, una mayúscula, una minúscula y un dígito; máximo 128 caracteres.</div>
               </div>
 
               <div className="mb-3">
@@ -306,6 +323,8 @@ export default function Login({ modoInicial = 'login' }) {
                   className="form-control"
                   value={confirmarClave}
                   onChange={(e) => setConfirmarClave(e.target.value)}
+                  minLength={8}
+                  maxLength={128}
                   required
                 />
               </div>

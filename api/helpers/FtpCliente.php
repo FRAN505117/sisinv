@@ -206,29 +206,12 @@ class FtpCliente
 
     public function subirArchivo(string $rutaDestino, string $archivoTemporal, string $nombreOriginal): array
     {
-        if (!is_uploaded_file($archivoTemporal) && !is_file($archivoTemporal)) {
-            throw new DomainException('No se recibió un archivo válido para subir');
-        }
-
+        self::validarArchivo($archivoTemporal, $nombreOriginal);
         $tamano = (int) filesize($archivoTemporal);
-        if ($tamano <= 0) {
-            throw new DomainException('El archivo está vacío');
-        }
-        if ($tamano > self::TAMANO_MAXIMO_BYTES) {
-            throw new DomainException('El archivo excede el límite permitido de 15 MB');
-        }
 
-        $nombreLimpio = $this->sanitizarNombre($nombreOriginal);
-        if ($nombreLimpio === '') {
-            throw new DomainException('El nombre del archivo no es válido');
-        }
+        $nombreLimpio = self::sanitizarNombre($nombreOriginal);
 
         $ext = strtolower(pathinfo($nombreLimpio, PATHINFO_EXTENSION));
-        if ($ext === '' || !in_array($ext, self::EXTENSIONES_PERMITIDAS, true)) {
-            throw new DomainException(
-                'Extensión no permitida. Usa: ' . implode(', ', self::EXTENSIONES_PERMITIDAS)
-            );
-        }
 
         $carpetaLimpia = $this->normalizarRuta($rutaDestino);
         if ($carpetaLimpia !== '') {
@@ -384,14 +367,71 @@ class FtpCliente
             : '/' . $this->raiz . '/' . $rutaRelativa;
     }
 
-    private function sanitizarNombre(string $nombre): string
+    public static function validarArchivo(string $archivoTemporal, string $nombreOriginal): void
     {
-        $base = basename(str_replace(["\0", '\\', '/'], '', trim($nombre)));
-        if ($base === '' || $base === '.' || $base === '..') {
-            return '';
+        if (!is_uploaded_file($archivoTemporal) && !is_file($archivoTemporal)) {
+            throw new DomainException('No se recibió un archivo válido para subir');
         }
-        $limpio = preg_replace('/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑüÜ._\-\s]/u', '_', $base);
-        return trim((string) $limpio);
+
+        $tamano = filesize($archivoTemporal);
+        if ($tamano === false || $tamano <= 0) {
+            throw new DomainException('El archivo está vacío o no se pudo leer');
+        }
+        if ($tamano > self::TAMANO_MAXIMO_BYTES) {
+            throw new DomainException('El archivo excede el límite permitido de 15 MB');
+        }
+
+        $nombre = self::sanitizarNombre($nombreOriginal);
+        $extension = strtolower(pathinfo($nombre, PATHINFO_EXTENSION));
+        if ($extension === '' || !in_array($extension, self::EXTENSIONES_PERMITIDAS, true)) {
+            throw new DomainException(
+                'Extensión no permitida. Usa: ' . implode(', ', self::EXTENSIONES_PERMITIDAS)
+            );
+        }
+        self::validarMimeArchivo($archivoTemporal, $extension);
+    }
+
+    private static function sanitizarNombre(string $nombre): string
+    {
+        if (!Entrada::nombreFtpValido($nombre)) {
+            throw new DomainException('El nombre debe tener de 1 a 120 caracteres válidos y no puede ser un nombre reservado de Windows');
+        }
+        return $nombre;
+    }
+
+    private static function validarMimeArchivo(string $archivo, string $extension): void
+    {
+        if (!function_exists('finfo_open')) {
+            throw new RuntimeException('La extensión PHP fileinfo no está habilitada');
+        }
+
+        $finfo = finfo_open(FILEINFO_MIME_TYPE);
+        if ($finfo === false) {
+            throw new RuntimeException('No se pudo iniciar la verificación MIME del archivo');
+        }
+        $mime = finfo_file($finfo, $archivo);
+        finfo_close($finfo);
+        if (!is_string($mime)) {
+            throw new DomainException('No se pudo determinar el tipo real del archivo');
+        }
+
+        $permitidos = match ($extension) {
+            'pdf' => ['application/pdf'],
+            'jpg', 'jpeg' => ['image/jpeg'],
+            'png' => ['image/png'],
+            'webp' => ['image/webp'],
+            'xlsx' => ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/zip', 'application/x-zip', 'application/x-zip-compressed'],
+            'xls' => ['application/vnd.ms-excel', 'application/x-ole-storage', 'application/CDFV2', 'application/octet-stream'],
+            'csv' => ['text/plain', 'text/csv', 'application/csv'],
+            'txt' => ['text/plain'],
+            'doc' => ['application/msword', 'application/x-ole-storage', 'application/CDFV2', 'application/octet-stream'],
+            'docx' => ['application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/zip', 'application/x-zip', 'application/x-zip-compressed'],
+            'zip' => ['application/zip', 'application/x-zip', 'application/x-zip-compressed'],
+            default => [],
+        };
+        if (!in_array(strtolower($mime), array_map('strtolower', $permitidos), true)) {
+            throw new DomainException("El tipo real del archivo ({$mime}) no corresponde con la extensión .{$extension}");
+        }
     }
 
     private function parsearLineaRawlist(string $linea, string $rutaBase): ?array

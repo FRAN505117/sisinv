@@ -96,6 +96,11 @@ class MovimientosController
         if ($motivo === null) {
             Respuesta::error('El motivo debe ser texto UTF-8 de hasta 255 caracteres', 422);
         }
+        if (preg_match('/^(Merma|Ajuste)\b/iu', $motivo)
+            && (!preg_match('/^(?:Merma|Ajuste)\b\s*:?\s*(.*)$/iu', $motivo, $coincidencia)
+                || mb_strlen(trim($coincidencia[1]), 'UTF-8') < 3)) {
+            Respuesta::error('El motivo de Merma o Ajuste debe incluir al menos 3 caracteres después de la categoría', 422);
+        }
         $motivoLimpio = $motivo !== '' ? $motivo : null;
 
         $detalles = $entrada['detalles'] ?? [];
@@ -133,6 +138,20 @@ class MovimientosController
         }
 
         $dao = new MovimientoDAO();
+        $unidades = $dao->obtenerUnidadesProductos(array_column($lineasValidas, 'idproducto'));
+        foreach ($lineasValidas as $idx => $linea) {
+            $unidad = mb_strtolower(trim($unidades[$linea['idproducto']] ?? ''), 'UTF-8');
+            $unidadPermiteDecimal = in_array($unidad, ['kg', 'litro', 'metro', 'gramo'], true);
+            if (!$unidadPermiteDecimal) {
+                [, $fraccion] = explode('.', $linea['cantidad']);
+                if ($fraccion !== '000') {
+                    Respuesta::error(
+                        'La cantidad debe ser entera para la unidad del producto en la línea ' . ($idx + 1),
+                        422
+                    );
+                }
+            }
+        }
         try {
             $idMovimiento = $dao->registrarMovimiento(
                 $tipo,

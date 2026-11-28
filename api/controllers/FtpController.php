@@ -44,9 +44,12 @@ class FtpController
     {
         $entrada = Entrada::json();
         $ruta = Entrada::texto($entrada['ruta'] ?? '', 1024);
-        $nombre = Entrada::texto($entrada['nombre'] ?? null, 255);
+        $nombre = Entrada::texto($entrada['nombre'] ?? null, 120);
         if ($ruta === null || $nombre === null) {
             Respuesta::error('La ruta o el nombre de carpeta no son válidos', 422);
+        }
+        if (!Entrada::nombreFtpValido($nombre)) {
+            Respuesta::error('El nombre de carpeta debe tener de 1 a 120 caracteres válidos y no puede ser un nombre reservado de Windows', 422);
         }
 
         try {
@@ -78,8 +81,16 @@ class FtpController
         if (($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
             Respuesta::error('Error al recibir el archivo en PHP (código ' . ($archivo['error'] ?? -1) . ')', 422);
         }
+        if (!isset($archivo['name']) || !is_string($archivo['name'])
+            || !Entrada::nombreFtpValido($archivo['name'])) {
+            Respuesta::error('El nombre del archivo debe tener de 1 a 120 caracteres válidos y no puede ser un nombre reservado de Windows', 422);
+        }
+        if (!isset($archivo['tmp_name']) || !is_string($archivo['tmp_name'])) {
+            Respuesta::error('No se recibió una ruta temporal válida para el archivo', 422);
+        }
 
         try {
+            FtpCliente::validarArchivo((string) $archivo['tmp_name'], $archivo['name']);
             $ftp = new FtpCliente();
             $resultado = $ftp->subirArchivo(
                 $ruta,
@@ -126,9 +137,12 @@ class FtpController
     {
         $entrada = Entrada::json();
         $ruta = Entrada::texto($entrada['ruta'] ?? null, 1024);
-        $nuevoNombre = Entrada::texto($entrada['nuevonombre'] ?? null, 255);
+        $nuevoNombre = Entrada::texto($entrada['nuevonombre'] ?? null, 120);
         if ($ruta === null || $nuevoNombre === null) {
             Respuesta::error('La ruta o el nuevo nombre no son válidos', 422);
+        }
+        if (!Entrada::nombreFtpValido($nuevoNombre)) {
+            Respuesta::error('El nuevo nombre debe tener de 1 a 120 caracteres válidos y no puede ser un nombre reservado de Windows', 422);
         }
 
         try {

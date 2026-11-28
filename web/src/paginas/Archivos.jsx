@@ -6,6 +6,18 @@ import Formulario from '../componentes/Formulario';
 import Tabla from '../componentes/Tabla';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
+const NOMBRE_FTP = /^[A-Za-z0-9._\-() ]{1,120}$/;
+
+function nombreFtpValido(nombre) {
+  const base = nombre.split('.', 1)[0].trim();
+  return (
+    NOMBRE_FTP.test(nombre) &&
+    nombre.trim() !== '' &&
+    nombre !== '.' &&
+    nombre !== '..' &&
+    !/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i.test(base)
+  );
+}
 
 function iconoElemento(item) {
   if (item.tipo === 'carpeta') {
@@ -114,6 +126,17 @@ export default function Archivos() {
   const manejarSubidaArchivo = async (e) => {
     const archivo = e.target.files?.[0];
     if (!archivo) return;
+
+    if (!nombreFtpValido(archivo.name)) {
+      setErrorCarga('El nombre del archivo debe tener de 1 a 120 caracteres válidos y no puede ser un nombre reservado de Windows.');
+      e.target.value = '';
+      return;
+    }
+    if (archivo.size === 0 || archivo.size > 15 * 1024 * 1024) {
+      setErrorCarga('El archivo debe tener contenido y no exceder 15 MB.');
+      e.target.value = '';
+      return;
+    }
 
     setSubiendo(true);
     setErrorCarga('');
@@ -281,6 +304,7 @@ export default function Archivos() {
               ref={inputArchivoRef}
               type="file"
               className="d-none"
+              accept=".pdf,.jpg,.jpeg,.png,.webp,.xlsx,.xls,.csv,.txt,.doc,.docx,.zip"
               onChange={manejarSubidaArchivo}
             />
             <button
@@ -460,8 +484,13 @@ export default function Archivos() {
             placeholder="Ej. facturas-noviembre"
             value={nombreCarpeta}
             onChange={(e) => setNombreCarpeta(e.target.value)}
+            minLength={1}
+            maxLength={120}
+            pattern="[A-Za-z0-9._() -]{1,120}"
+            title="Usa hasta 120 letras, números, espacios, punto, guion, guion bajo o paréntesis; no uses nombres reservados de Windows."
             required
           />
+          <div className="form-text small">De 1 a 120 caracteres; no se permiten nombres reservados de Windows (CON, NUL, COM1, etc.).</div>
           <div className="form-text small">
             Se creará dentro de: <code>/{rutaActual}</code>
           </div>
@@ -488,8 +517,13 @@ export default function Archivos() {
             className="form-control form-control-sm"
             value={nuevoNombre}
             onChange={(e) => setNuevoNombre(e.target.value)}
+            minLength={1}
+            maxLength={120}
+            pattern="[A-Za-z0-9._() -]{1,120}"
+            title="Usa hasta 120 letras, números, espacios, punto, guion, guion bajo o paréntesis; no uses nombres reservados de Windows."
             required
           />
+          <div className="form-text small">De 1 a 120 caracteres; no se permiten nombres reservados de Windows (CON, NUL, COM1, etc.).</div>
         </div>
       </Formulario>
     </div>

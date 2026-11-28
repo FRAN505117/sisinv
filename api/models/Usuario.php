@@ -23,9 +23,9 @@ class Usuario
             ? Entrada::enteroPositivo($datos['idusuario'])
             : null;
 
-        $this->nombre = Entrada::texto($datos['nombre'] ?? null, 150) ?? '';
+        $this->nombre = Entrada::texto($datos['nombre'] ?? null, 120) ?? '';
         if ($this->nombre === '') {
-            $this->errorEntrada = 'El nombre debe ser texto UTF-8 de hasta 150 caracteres';
+            $this->errorEntrada = 'El nombre debe ser texto UTF-8 de hasta 120 caracteres';
         }
 
         $this->usuario = Entrada::texto($datos['usuario'] ?? null, 50) ?? '';
@@ -55,8 +55,8 @@ class Usuario
         if ($this->errorEntrada !== null) {
             return $this->errorEntrada;
         }
-        if (mb_strlen($this->nombre, 'UTF-8') < 3 || !preg_match('/\p{L}/u', $this->nombre)) {
-            return 'El nombre debe tener al menos 3 caracteres e incluir una letra';
+        if (!Entrada::nombreValido($this->nombre, 3, 120, 2)) {
+            return 'El nombre debe tener de 3 a 120 caracteres, incluir al menos dos letras y no repetir letras cuatro veces seguidas';
         }
         if (!preg_match('/^[a-zA-Z0-9._-]{3,50}$/', $this->usuario)) {
             return 'El usuario debe tener entre 3 y 50 caracteres alfanuméricos';
@@ -69,14 +69,14 @@ class Usuario
 
     public static function validarContrasena(string $clave): ?string
     {
-        if (strlen($clave) < 8) {
+        if (mb_strlen($clave, 'UTF-8') < 8) {
             return 'La contraseña debe tener al menos 8 caracteres';
         }
         if (strlen($clave) > 72) {
             return 'La contraseña no debe exceder 72 bytes';
         }
-        if (!preg_match('/[A-Za-z]/', $clave) || !preg_match('/[0-9]/', $clave)) {
-            return 'La contraseña debe incluir al menos una letra y un número';
+        if (!preg_match('/[A-Z]/', $clave) || !preg_match('/[a-z]/', $clave) || !preg_match('/[0-9]/', $clave)) {
+            return 'La contraseña debe incluir al menos una mayúscula, una minúscula y un dígito';
         }
         return null;
     }

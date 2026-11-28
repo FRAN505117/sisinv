@@ -44,16 +44,38 @@ class Producto
         $nombre = Entrada::texto($datos['nombre'] ?? null, 200);
         $this->nombre = $nombre ?? '';
         if ($nombre === null) {
-            $this->errorEntrada ??= 'El nombre del producto debe ser texto UTF-8 de hasta 200 caracteres';
+            $this->errorEntrada ??= 'El nombre del producto debe ser texto UTF-8 de 3 a 200 caracteres';
+        } elseif (!Entrada::nombreValido($nombre, 3, 200)) {
+            $this->errorEntrada ??= 'El nombre del producto debe tener de 3 a 200 caracteres, incluir letras y no repetir letras cuatro veces seguidas';
         }
 
         $this->codigobarras = $this->textoOpcional($datos, 'codigobarras', 100, 'El código de barras');
+        if ($this->codigobarras !== null && !preg_match('/^[A-Za-z0-9\-_]{3,100}$/D', $this->codigobarras)) {
+            $this->errorEntrada ??= 'El código debe contener de 3 a 100 caracteres: letras, números, guion o guion bajo';
+        }
         $this->unidadmedida = $this->textoOpcional($datos, 'unidadmedida', 30, 'La unidad de medida');
 
         $this->costo = $this->decimalRequerido($datos, 'costo', 2, 'El costo');
         $this->precio = $this->decimalRequerido($datos, 'precio', 2, 'El precio');
         $this->stockminimo = $this->decimalRequerido($datos, 'stockminimo', 3, 'El stock mínimo');
         $this->stockmaximo = $this->decimalRequerido($datos, 'stockmaximo', 3, 'El stock máximo');
+
+        if ((float) $this->costo <= 0) {
+            $this->errorEntrada ??= 'El costo debe ser mayor que cero';
+        }
+        if ((float) $this->precio <= 0) {
+            $this->errorEntrada ??= 'El precio debe ser mayor que cero';
+        }
+        $unidad = mb_strtolower(trim((string) $this->unidadmedida), 'UTF-8');
+        $unidadPermiteDecimal = in_array($unidad, ['kg', 'litro', 'metro', 'gramo'], true);
+        if (!$unidadPermiteDecimal) {
+            foreach (['stock mínimo' => $this->stockminimo, 'stock máximo' => $this->stockmaximo] as $etiqueta => $stock) {
+                [, $fraccion] = explode('.', $stock);
+                if ($fraccion !== '000') {
+                    $this->errorEntrada ??= "El {$etiqueta} debe ser un entero para la unidad seleccionada";
+                }
+            }
+        }
 
         $activo = array_key_exists('activo', $datos) ? $datos['activo'] : 1;
         $this->activo = in_array($activo, [0, 1, '0', '1'], true) ? (int) $activo : -1;
@@ -69,13 +91,7 @@ class Producto
         if ($this->errorEntrada !== null) {
             return $this->errorEntrada;
         }
-        if (mb_strlen($this->nombre, 'UTF-8') < 2) {
-            return 'El nombre del producto debe tener al menos 2 caracteres';
-        }
-        if ($this->activo === 1 && (float) $this->precio <= 0) {
-            return 'El precio de venta debe ser mayor que cero para productos activos';
-        }
-        if ((float) $this->stockmaximo > 0 && (float) $this->stockmaximo < (float) $this->stockminimo) {
+        if ((float) $this->stockmaximo < (float) $this->stockminimo) {
             return 'El stock máximo no puede ser menor al stock mínimo';
         }
         return null;

@@ -20,6 +20,10 @@ function formatoCantidad(valor) {
   });
 }
 
+function unidadPermiteDecimal(unidad) {
+  return ['kg', 'litro', 'metro', 'gramo'].includes(String(unidad || '').trim().toLowerCase());
+}
+
 function BadgeTipo({ tipo }) {
   if (tipo === 'entrada') {
     return <span className="sisinv-badge sisinv-badge-exito">Entrada</span>;
@@ -163,11 +167,21 @@ export default function Movimientos() {
 
   const cambiarTipo = (nuevoTipo) => {
     setEsMerma(false);
-    setForm((prev) => ({
-      ...prev,
-      tipo: nuevoTipo,
-      idproveedor: nuevoTipo === 'entrada' ? prev.idproveedor : '',
-    }));
+    setForm((prev) => {
+      const destinoAlterno = almacenesActivos.find(
+        (almacen) => String(almacen.idalmacen) !== String(prev.idalmacenorigen)
+      );
+      return {
+        ...prev,
+        tipo: nuevoTipo,
+        idproveedor: nuevoTipo === 'entrada' ? prev.idproveedor : '',
+        idalmacendestino:
+          nuevoTipo === 'transferencia' &&
+          String(prev.idalmacenorigen) === String(prev.idalmacendestino)
+            ? String(destinoAlterno?.idalmacen || '')
+            : prev.idalmacendestino,
+      };
+    });
   };
 
   const alternarMerma = (marcado) => {
@@ -537,12 +551,30 @@ export default function Movimientos() {
                 id="nm-origen"
                 className="form-select form-select-sm"
                 value={form.idalmacenorigen}
-                onChange={(e) => setForm({ ...form, idalmacenorigen: e.target.value })}
+                onChange={(e) => {
+                  const idalmacenorigen = e.target.value;
+                  const destinoAlterno = almacenesActivos.find(
+                    (almacen) => String(almacen.idalmacen) !== idalmacenorigen
+                  );
+                  setForm({
+                    ...form,
+                    idalmacenorigen,
+                    idalmacendestino:
+                      form.tipo === 'transferencia' &&
+                      idalmacenorigen === String(form.idalmacendestino)
+                        ? String(destinoAlterno?.idalmacen || '')
+                        : form.idalmacendestino,
+                  });
+                }}
                 required
               >
                 <option value="">Selecciona origen</option>
                 {almacenesActivos.map((a) => (
-                  <option key={a.idalmacen} value={a.idalmacen}>
+                  <option
+                    key={a.idalmacen}
+                    value={a.idalmacen}
+                    disabled={form.tipo === 'transferencia' && String(a.idalmacen) === String(form.idalmacendestino)}
+                  >
                     {a.nombre}
                   </option>
                 ))}
@@ -559,12 +591,30 @@ export default function Movimientos() {
                 id="nm-destino"
                 className="form-select form-select-sm"
                 value={form.idalmacendestino}
-                onChange={(e) => setForm({ ...form, idalmacendestino: e.target.value })}
+                onChange={(e) => {
+                  const idalmacendestino = e.target.value;
+                  const origenAlterno = almacenesActivos.find(
+                    (almacen) => String(almacen.idalmacen) !== idalmacendestino
+                  );
+                  setForm({
+                    ...form,
+                    idalmacendestino,
+                    idalmacenorigen:
+                      form.tipo === 'transferencia' &&
+                      idalmacendestino === String(form.idalmacenorigen)
+                        ? String(origenAlterno?.idalmacen || '')
+                        : form.idalmacenorigen,
+                  });
+                }}
                 required
               >
                 <option value="">Selecciona destino</option>
                 {almacenesActivos.map((a) => (
-                  <option key={a.idalmacen} value={a.idalmacen}>
+                  <option
+                    key={a.idalmacen}
+                    value={a.idalmacen}
+                    disabled={form.tipo === 'transferencia' && String(a.idalmacen) === String(form.idalmacenorigen)}
+                  >
                     {a.nombre}
                   </option>
                 ))}
@@ -606,8 +656,11 @@ export default function Movimientos() {
               placeholder="Ej. Compra factura #402, Surtido semanal o Merma: producto dañado"
               value={form.motivo}
               onChange={(e) => setForm({ ...form, motivo: e.target.value })}
+              minLength={esMerma || /^Ajuste\b/i.test(form.motivo) ? 3 : undefined}
               maxLength={255}
+              required={esMerma || /^Ajuste\b/i.test(form.motivo)}
             />
+            <div className="form-text small">En Merma o Ajuste, agrega al menos 3 caracteres después de la categoría (por ejemplo, “Merma: producto dañado”).</div>
           </div>
 
           {form.tipo === 'salida' && (
@@ -657,6 +710,7 @@ export default function Movimientos() {
                 const prod = mapaProductos.get(String(linea.idproducto));
                 const costoUnit = prod ? Number(prod.costo || 0) : 0;
                 const subtotal = costoUnit * Number(linea.cantidad || 0);
+                const permiteDecimal = unidadPermiteDecimal(prod?.unidadmedida);
 
                 return (
                   <tr key={idx}>
@@ -680,8 +734,8 @@ export default function Movimientos() {
                       <input
                         aria-label={`Cantidad línea ${idx + 1}`}
                         type="number"
-                        step="0.001"
-                        min="0.001"
+                        step={permiteDecimal ? '0.001' : '1'}
+                        min={permiteDecimal ? '0.001' : '1'}
                         max="999999999.999"
                         className="form-control form-control-sm text-end"
                         value={linea.cantidad}

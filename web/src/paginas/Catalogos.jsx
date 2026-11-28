@@ -479,9 +479,13 @@ export default function Catalogos() {
             className="form-control form-control-sm"
             value={formCat.nombre}
             onChange={(e) => setFormCat({ ...formCat, nombre: e.target.value })}
+            minLength={3}
             maxLength={100}
+            pattern="[\p{L}\p{M}0-9 .,&()'/+#_-]+"
+            title="Usa de 3 a 100 caracteres e incluye letras."
             required
           />
+          <div className="form-text small">De 3 a 100 caracteres; debe incluir letras y no repetir letras cuatro veces seguidas.</div>
         </div>
         <div className="mb-1">
           <label htmlFor="cat-desc" className="form-label small fw-semibold">
@@ -517,9 +521,13 @@ export default function Catalogos() {
             className="form-control form-control-sm"
             value={formAlm.nombre}
             onChange={(e) => setFormAlm({ ...formAlm, nombre: e.target.value })}
+            minLength={3}
             maxLength={100}
+            pattern="[\p{L}\p{M}0-9 .,&()'/+#_-]+"
+            title="Usa de 3 a 100 caracteres e incluye letras."
             required
           />
+          <div className="form-text small">De 3 a 100 caracteres; debe incluir letras y no repetir letras cuatro veces seguidas.</div>
         </div>
         <div className="mb-2">
           <label htmlFor="alm-ubicacion" className="form-label small fw-semibold">
@@ -569,9 +577,13 @@ export default function Catalogos() {
             className="form-control form-control-sm"
             value={formProv.nombre}
             onChange={(e) => setFormProv({ ...formProv, nombre: e.target.value })}
+            minLength={3}
             maxLength={150}
+            pattern="[\p{L}\p{M}0-9 .,&()'/+#_-]+"
+            title="Usa de 3 a 150 caracteres e incluye letras."
             required
           />
+          <div className="form-text small">De 3 a 150 caracteres; debe incluir letras y no repetir letras cuatro veces seguidas.</div>
         </div>
         <div className="mb-2">
           <label htmlFor="prov-tel" className="form-label small fw-semibold">
@@ -584,7 +596,11 @@ export default function Catalogos() {
             value={formProv.telefono}
             onChange={(e) => setFormProv({ ...formProv, telefono: e.target.value })}
             maxLength={30}
+            minLength={7}
+            pattern="[0-9+\-()\s]{7,30}"
+            title="Usa de 7 a 30 números, +, -, espacios o paréntesis."
           />
+          <div className="form-text small">Opcional; de 7 a 30 números, +, -, espacios o paréntesis.</div>
         </div>
         <div className="mb-2">
           <label htmlFor="prov-dir" className="form-label small fw-semibold">

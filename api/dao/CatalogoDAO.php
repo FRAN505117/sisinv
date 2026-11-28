@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Dao;
 
 use App\Core\Db;
+use DomainException;
 use App\Models\Producto;
 use PDO;
 
@@ -118,6 +119,10 @@ class CatalogoDAO
 
     public function actualizarAlmacen(int $idAlmacen, string $nombre, ?string $ubicacion, int $activo): void
     {
+        if ($activo === 0 && $this->sumarExistenciasAlmacen($idAlmacen) > 0) {
+            throw new DomainException('No se puede desactivar el almacén porque tiene existencias mayores a cero');
+        }
+
         $stmt = $this->pdo->prepare('UPDATE almacenes SET nombre = :nombre, ubicacion = :ubicacion, activo = :activo WHERE idalmacen = :id');
         $stmt->execute([
             ':nombre' => $nombre,

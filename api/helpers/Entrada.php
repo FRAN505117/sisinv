@@ -74,4 +74,30 @@ class Entrada
         }
         return $texto;
     }
+
+    public static function nombreValido(string $valor, int $minimo, int $maximo, int $letrasMinimas = 1): bool
+    {
+        $longitud = mb_strlen($valor, 'UTF-8');
+        if ($longitud < $minimo || $longitud > $maximo
+            || !preg_match('/^[\p{L}\p{M}0-9 .,&()\'\/+#_-]+$/u', $valor)
+            || preg_match('/(\p{L})\1{3,}/iu', $valor)) {
+            return false;
+        }
+
+        preg_match_all('/\p{L}/u', $valor, $letras);
+        return count($letras[0]) >= $letrasMinimas;
+    }
+
+    public static function nombreFtpValido(string $nombre): bool
+    {
+        if (!preg_match('/^[A-Za-z0-9._\-() ]{1,120}$/D', $nombre)
+            || trim($nombre) === ''
+            || $nombre === '.'
+            || $nombre === '..') {
+            return false;
+        }
+
+        $base = strtoupper(rtrim(explode('.', $nombre, 2)[0], ' .'));
+        return !preg_match('/^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/', $base);
+    }
 }

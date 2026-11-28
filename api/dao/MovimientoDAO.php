@@ -167,6 +167,32 @@ class MovimientoDAO
         return $movimiento;
     }
 
+    public function obtenerUnidadesProductos(array $idsProductos): array
+    {
+        $idsProductos = array_values(array_unique(array_map('intval', $idsProductos)));
+        if ($idsProductos === []) {
+            return [];
+        }
+
+        $marcadores = [];
+        $params = [];
+        foreach ($idsProductos as $indice => $idProducto) {
+            $marcador = ':id' . $indice;
+            $marcadores[] = $marcador;
+            $params[$marcador] = $idProducto;
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT idproducto, unidadmedida FROM productos WHERE idproducto IN (' . implode(', ', $marcadores) . ')'
+        );
+        $stmt->execute($params);
+        $unidades = [];
+        foreach ($stmt->fetchAll() as $fila) {
+            $unidades[(int) $fila['idproducto']] = (string) ($fila['unidadmedida'] ?? '');
+        }
+        return $unidades;
+    }
+
     public function registrarMovimiento(
         string $tipo,
         ?int $idAlmacenOrigen,
@@ -176,6 +202,9 @@ class MovimientoDAO
         ?string $motivo,
         array $lineas
     ): int {
+        if ($tipo === 'transferencia' && $idAlmacenOrigen === $idAlmacenDestino) {
+            throw new DomainException('El almacén de origen y destino deben ser distintos');
+        }
         $this->pdo->beginTransaction();
 
         try {

@@ -19,11 +19,17 @@ class AuthController
     public function login(): void
     {
         $entrada = Entrada::json();
-        $credencial = Entrada::texto($entrada['usuario'] ?? null, 150);
+        $credencialRaw = $entrada['usuario'] ?? null;
         $contrasena = $entrada['contrasena'] ?? null;
         $recordarRaw = array_key_exists('recordar', $entrada) ? $entrada['recordar'] : false;
-        if ($credencial === null || !is_string($contrasena)) {
+        if (!is_string($credencialRaw) || !is_string($contrasena)) {
             Respuesta::error('El usuario y la contraseña deben ser texto válido', 422);
+        }
+        $this->validarLongitudAuth($credencialRaw, 150, 'El usuario');
+        $this->validarLongitudAuth($contrasena, 128, 'La contraseña');
+        $credencial = Entrada::texto($credencialRaw, 150);
+        if ($credencial === null) {
+            Respuesta::error('El usuario debe ser texto UTF-8 de hasta 150 caracteres', 422);
         }
         if (!in_array($recordarRaw, [true, false, 0, 1, '0', '1'], true)) {
             Respuesta::error('El campo recordar debe ser booleano', 422);
@@ -117,12 +123,16 @@ class AuthController
     public function restablecer(): void
     {
         $entrada = Entrada::json();
-        $token = Entrada::texto($entrada['token'] ?? null, 128);
+        $token = $entrada['token'] ?? null;
         $nueva = $entrada['contrasena'] ?? null;
 
-        if ($token === null || $token === '' || !is_string($nueva)) {
+        if (!is_string($token) || !is_string($nueva)) {
             Respuesta::error('El token de recuperación es obligatorio', 422);
         }
+        if (!preg_match('/^[a-fA-F0-9]{64}$/D', $token)) {
+            Respuesta::error('El token de recuperación debe tener exactamente 64 caracteres hexadecimales', 422);
+        }
+        $this->validarLongitudAuth($nueva, 128, 'La contraseña');
 
         $errorClave = Usuario::validarContrasena($nueva);
         if ($errorClave !== null) {
@@ -156,6 +166,8 @@ class AuthController
         if (!is_string($actual) || !is_string($nueva) || $actual === '') {
             Respuesta::error('Ingresa tu contraseña actual', 422);
         }
+        $this->validarLongitudAuth($actual, 128, 'La contraseña actual');
+        $this->validarLongitudAuth($nueva, 128, 'La contraseña nueva');
 
         $errorClave = Usuario::validarContrasena($nueva);
         if ($errorClave !== null) {
@@ -183,5 +195,12 @@ class AuthController
             'filaspagina' => (int) Cookie::leer('filaspagina', 10),
             'ultimoalmacen' => (string) Cookie::leer('ultimoalmacen', ''),
         ];
+    }
+
+    private function validarLongitudAuth(string $valor, int $maximo, string $campo): void
+    {
+        if (mb_strlen($valor, 'UTF-8') > $maximo) {
+            Respuesta::error("{$campo} no debe exceder {$maximo} caracteres", 422);
+        }
     }
 }

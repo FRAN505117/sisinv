@@ -8,6 +8,7 @@ use App\Dao\CatalogoDAO;
 use App\Helpers\Entrada;
 use App\Helpers\Respuesta;
 use App\Models\Producto;
+use DomainException;
 use PDOException;
 
 class CatalogosController
@@ -128,6 +129,8 @@ class CatalogosController
         try {
             $dao->actualizarAlmacen($id, $nombre, $ubicacion, $activo);
             Respuesta::ok(['mensaje' => 'Almacén actualizado']);
+        } catch (DomainException $e) {
+            Respuesta::error($e->getMessage(), 409);
         } catch (PDOException $e) {
             if ($e->getCode() === '23000') {
                 Respuesta::error('Ya existe otro almacén con ese nombre', 409);
@@ -170,7 +173,7 @@ class CatalogosController
     {
         $entrada = Entrada::json();
         $nombre = $this->textoRequerido($entrada, 'nombre', 'El nombre del proveedor', 150);
-        $telefono = $this->textoOpcional($entrada, 'telefono', 'El teléfono', 30);
+        $telefono = $this->telefonoOpcional($entrada);
         $direccion = $this->textoOpcional($entrada, 'direccion', 'La dirección', 255);
         $activo = $this->activo($entrada);
 
@@ -200,7 +203,7 @@ class CatalogosController
 
         $entrada = Entrada::json();
         $nombre = $this->textoRequerido($entrada, 'nombre', 'El nombre del proveedor', 150);
-        $telefono = $this->textoOpcional($entrada, 'telefono', 'El teléfono', 30);
+        $telefono = $this->telefonoOpcional($entrada);
         $direccion = $this->textoOpcional($entrada, 'direccion', 'La dirección', 255);
         $activo = $this->activo($entrada);
 
@@ -390,10 +393,19 @@ class CatalogosController
     {
         $valor = $entrada[$campo] ?? null;
         $texto = Entrada::texto($valor, $maximo);
-        if ($texto === null || mb_strlen($texto, 'UTF-8') < 2) {
-            Respuesta::error("{$etiqueta} debe contener entre 2 y {$maximo} caracteres UTF-8", 422);
+        if ($texto === null || !Entrada::nombreValido($texto, 3, $maximo)) {
+            Respuesta::error("{$etiqueta} debe tener entre 3 y {$maximo} caracteres, incluir letras y no repetir letras cuatro veces seguidas", 422);
         }
         return $texto;
+    }
+
+    private function telefonoOpcional(array $entrada): ?string
+    {
+        $telefono = $this->textoOpcional($entrada, 'telefono', 'El teléfono', 30);
+        if ($telefono !== null && !preg_match('/^[0-9+\-\s()]{7,30}$/D', $telefono)) {
+            Respuesta::error('El teléfono debe tener de 7 a 30 caracteres y contener solo números, +, -, espacios o paréntesis', 422);
+        }
+        return $telefono;
     }
 
     private function textoOpcional(array $entrada, string $campo, string $etiqueta, int $maximo): ?string

@@ -56,6 +56,41 @@ def _request(opener, base_url, method, path, payload=None, raw_body=None):
     return response.code, response.headers, content, parsed
 
 
+def _upload(opener, base_url, filename, content):
+    boundary = "----SisInvQA" + uuid.uuid4().hex
+    body = (
+        f"--{boundary}\r\n"
+        'Content-Disposition: form-data; name="ruta"\r\n\r\n'
+        "\r\n"
+        f"--{boundary}\r\n"
+        f'Content-Disposition: form-data; name="archivo"; filename="{filename}"\r\n'
+        "Content-Type: application/octet-stream\r\n\r\n"
+    ).encode("utf-8") + content + f"\r\n--{boundary}--\r\n".encode("ascii")
+    request = urllib.request.Request(
+        base_url + "/ftp/subir",
+        data=body,
+        headers={
+            "Accept": "application/json",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+        },
+        method="POST",
+    )
+    try:
+        response = opener.open(request, timeout=15)
+    except urllib.error.HTTPError as error:
+        response = error
+    try:
+        raw = response.read()
+    finally:
+        status = response.code
+        response.close()
+    try:
+        result = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        result = None
+    return status, result
+
+
 class EndpointTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -120,7 +155,7 @@ class EndpointTests(unittest.TestCase):
             "idproveedor": cls.provider_id,
             "nombre": cls.prefix + "_producto",
             "codigobarras": cls.barcode,
-            "unidadmedida": "Pieza",
+            "unidadmedida": "Kg",
             "costo": "12.34",
             "precio": "14.00",
             "stockminimo": "0.000",
@@ -173,6 +208,22 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(status, 409)
         self.assertFalse(result["ok"])
 
+        for nombre in ("ab", "aaaa", "1234"):
+            with self.subTest(nombre=nombre):
+                status, _, _, result = self._call(
+                    "POST", "/categorias", {"nombre": nombre}
+                )
+                self.assertEqual(status, 422)
+                self.assertFalse(result["ok"])
+
+        status, _, _, result = self._call(
+            "POST",
+            "/proveedores",
+            {"nombre": self.prefix + "_telefono", "telefono": "teléfono"},
+        )
+        self.assertEqual(status, 422)
+        self.assertFalse(result["ok"])
+
     def test_product_numeric_precision_and_duplicate_barcode(self):
         invalid_payloads = []
         for field, value in (
@@ -212,6 +263,43 @@ class EndpointTests(unittest.TestCase):
         )
         self.assertEqual(status, 400)
         self.assertFalse(result["ok"])
+
+    def test_product_rules_and_update_validation(self):
+        invalid = (
+            {"costo": "0"},
+            {"precio": "0"},
+            {"stockmaximo": "0", "stockminimo": "1"},
+            {"codigobarras": "codigo?"},
+            {"nombre": "aaaa"},
+            {"nombre": "12"},
+            {"stockminimo": "1.001", "unidadmedida": "Pieza"},
+        )
+        for fields in invalid:
+            payload = dict(self.product)
+            payload.update(fields)
+            with self.subTest(fields=fields):
+                status, _, _, result = self._call("POST", "/productos", payload)
+                self.assertEqual(status, 422)
+                self.assertFalse(result["ok"])
+
+        invalid_update = dict(self.product)
+        invalid_update["precio"] = "0"
+        status, _, _, result = self._call(
+            "PUT", "/productos/{}".format(self.product_id), invalid_update
+        )
+        self.assertEqual(status, 422)
+        self.assertFalse(result["ok"])
+
+        status, _, _, result = self._call(
+            "GET", "/productos?q={}".format(self.prefix + "_producto")
+        )
+        self.assertEqual(status, 200)
+        saved = next(
+            producto
+            for producto in result["datos"]["filas"]
+            if producto["idproducto"] == self.product_id
+        )
+        self.assertEqual(saved["precio"], self.product["precio"])
 
     def test_movement_precision_stock_and_concurrent_oversell(self):
         movement = {
@@ -287,6 +375,18 @@ class EndpointTests(unittest.TestCase):
         )
         self.assertEqual(row["cantidad"], "0.025")
 
+        status, _, _, result = self._call(
+            "PUT",
+            "/almacenes/{}".format(self.warehouse_id),
+            {
+                "nombre": self.prefix + "_almacen",
+                "ubicacion": "QA",
+                "activo": 0,
+            },
+        )
+        self.assertEqual(status, 409)
+        self.assertFalse(result["ok"])
+
     def test_invalid_movements_are_rejected_before_writes(self):
         base = {
             "tipo": "entrada",
@@ -313,6 +413,19 @@ class EndpointTests(unittest.TestCase):
         too_long_reason = dict(base)
         too_long_reason["motivo"] = "x" * 256
         invalid.append(too_long_reason)
+        for motivo in ("Merma: x", "Ajuste: ab"):
+            motivo_corto = dict(base)
+            motivo_corto["motivo"] = motivo
+            invalid.append(motivo_corto)
+        misma_bodega = dict(base)
+        misma_bodega.update(
+            {
+                "tipo": "transferencia",
+                "idalmacenorigen": self.warehouse_id,
+                "idalmacendestino": self.warehouse_id,
+            }
+        )
+        invalid.append(misma_bodega)
 
         for payload in invalid:
             status, _, _, result = self._call("POST", "/movimientos", payload)
@@ -321,6 +434,28 @@ class EndpointTests(unittest.TestCase):
 
         status, _, _, result = self._call("GET", "/productos/1x/existencias")
         self.assertEqual(status, 400)
+        self.assertFalse(result["ok"])
+
+        piece = dict(self.product)
+        piece.update(
+            {
+                "nombre": self.prefix + "_pieza",
+                "codigobarras": "QP" + uuid.uuid4().hex[:12],
+                "unidadmedida": "Pieza",
+                "stockminimo": "0",
+                "stockmaximo": "10",
+            }
+        )
+        status, _, _, result = self._call("POST", "/productos", piece)
+        self.assertEqual(status, 201)
+        movimiento_pieza = dict(base)
+        movimiento_pieza["detalles"] = [
+            {"idproducto": result["datos"]["idproducto"], "cantidad": "1.5"}
+        ]
+        status, _, _, result = self._call(
+            "POST", "/movimientos", movimiento_pieza
+        )
+        self.assertEqual(status, 422)
         self.assertFalse(result["ok"])
 
     def test_preferences_and_ftp_path_validation(self):
@@ -358,9 +493,161 @@ class EndpointTests(unittest.TestCase):
         self.assertEqual(status, 422)
         self.assertFalse(result["ok"])
 
+        for nombre in ("CON", "LPT9.txt", "nombre/invalido", "x" * 121):
+            status, _, _, result = self._call(
+                "POST", "/ftp/carpeta", {"ruta": "", "nombre": nombre}
+            )
+            self.assertEqual(status, 422)
+            self.assertFalse(result["ok"])
+
+        for filename, content in (
+            ("vacio.txt", b""),
+            ("contenido.pdf", b"texto plano"),
+        ):
+            status, result = _upload(
+                self.opener, self.base_url, filename, content
+            )
+            self.assertEqual(status, 422)
+            self.assertFalse(result["ok"])
+
         status, _, _, result = self._call("DELETE", "/preferencias")
         self.assertEqual(status, 200)
         self.assertTrue(result["ok"])
+
+    def test_user_role_and_auth_input_rules(self):
+        status, _, _, roles = self._call("GET", "/roles")
+        self.assertEqual(status, 200)
+        idrol = roles["datos"][0]["idrol"]
+        invalid_users = (
+            {"nombre": "A", "usuario": "valid.user", "contrasena": "StrongPass1"},
+            {"nombre": "QA User", "usuario": "bad user", "contrasena": "StrongPass1"},
+            {"nombre": "QA User", "usuario": "valid.user", "contrasena": "weakpass1"},
+        )
+        for values in invalid_users:
+            payload = {
+                **values,
+                "correo": self.prefix + uuid.uuid4().hex[:8] + "@example.test",
+                "idrol": idrol,
+                "activo": 1,
+            }
+            status, _, _, result = self._call("POST", "/usuarios", payload)
+            self.assertEqual(status, 422)
+            self.assertFalse(result["ok"])
+
+        status, _, _, result = self._call("POST", "/roles", {"nombre": "aaaa"})
+        self.assertEqual(status, 422)
+        self.assertFalse(result["ok"])
+
+        for payload in (
+            {"usuario": "u" * 151, "contrasena": "x"},
+            {"usuario": "qa", "contrasena": "x" * 129},
+        ):
+            status, _, _, result = self._call("POST", "/auth/login", payload)
+            self.assertEqual(status, 422)
+            self.assertFalse(result["ok"])
+
+        status, _, _, result = self._call(
+            "POST",
+            "/auth/restablecer",
+            {"token": "g" * 64, "contrasena": "StrongPass1"},
+        )
+        self.assertEqual(status, 422)
+        self.assertFalse(result["ok"])
+
+        status, _, _, perfil = self._call("GET", "/me")
+        idusuario = perfil["datos"]["usuario"]["idusuario"]
+        status, _, _, usuarios = self._call("GET", "/usuarios")
+        actual = next(
+            usuario
+            for usuario in usuarios["datos"]
+            if usuario["idusuario"] == idusuario
+        )
+        status, _, _, result = self._call(
+            "PUT",
+            "/usuarios/{}".format(idusuario),
+            {
+                "nombre": actual["nombre"],
+                "usuario": actual["usuario"],
+                "correo": actual["correo"],
+                "idrol": actual["idrol"],
+                "activo": 0,
+                "contrasena": "",
+            },
+        )
+        self.assertEqual(status, 409)
+        self.assertFalse(result["ok"])
+
+        status, _, _, usuarios = self._call("GET", "/usuarios")
+        administradores = [
+            usuario
+            for usuario in usuarios["datos"]
+            if usuario["rol"] == "Administrador" and usuario["activo"] == 1
+        ]
+        if len(administradores) == 1:
+            rol_nombre = self.prefix + "_admin_manager"
+            status, _, _, rol = self._call(
+                "POST", "/roles", {"nombre": rol_nombre}
+            )
+            self.assertEqual(status, 201)
+            idrol_manager = rol["datos"]["idrol"]
+            status, _, _, permisos = self._call("GET", "/permisos")
+            permiso_admin = next(
+                permiso["idpermiso"]
+                for permiso in permisos["datos"]
+                if permiso["clave"] == "usuarios.admin"
+            )
+            status, _, _, result = self._call(
+                "PUT",
+                "/roles/{}/permisos".format(idrol_manager),
+                {"permisos": [permiso_admin]},
+            )
+            self.assertEqual(status, 200)
+
+            manager_user = self.prefix[:35] + "_manager"
+            manager_password = "QaManagerA1!" + uuid.uuid4().hex[:8]
+            status, _, _, manager = self._call(
+                "POST",
+                "/usuarios",
+                {
+                    "nombre": "QA Admin Manager",
+                    "usuario": manager_user,
+                    "correo": self.prefix + "_manager@example.test",
+                    "contrasena": manager_password,
+                    "idrol": idrol_manager,
+                    "activo": 1,
+                },
+            )
+            self.assertEqual(status, 201)
+            manager_opener = urllib.request.build_opener(
+                urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar())
+            )
+            status, _, _, result = self._call(
+                "POST",
+                "/auth/login",
+                {"usuario": manager_user, "contrasena": manager_password},
+                opener=manager_opener,
+            )
+            self.assertEqual(status, 200)
+            ultimo_admin = administradores[0]
+            status, _, _, result = self._call(
+                "PUT",
+                "/usuarios/{}".format(ultimo_admin["idusuario"]),
+                {
+                    "nombre": ultimo_admin["nombre"],
+                    "usuario": ultimo_admin["usuario"],
+                    "correo": ultimo_admin["correo"],
+                    "idrol": ultimo_admin["idrol"],
+                    "activo": 0,
+                    "contrasena": "",
+                },
+                opener=manager_opener,
+            )
+            self.assertEqual(status, 409)
+            self.assertFalse(result["ok"])
+            self._call(
+                "DELETE", "/usuarios/{}".format(manager["datos"]["idusuario"])
+            )
+            self._call("DELETE", "/roles/{}".format(idrol_manager))
 
     def test_report_export_permission_is_separate(self):
         role_name = self.prefix + "_report_viewer"

@@ -19,6 +19,10 @@ function formatoCantidad(valor) {
   });
 }
 
+function unidadPermiteDecimal(unidad) {
+  return ['kg', 'litro', 'metro', 'gramo'].includes(String(unidad || '').trim().toLowerCase());
+}
+
 export default function Productos() {
   const { puede, preferencias } = useAuth();
   const puedeEditar = puede('productos.editar');
@@ -210,6 +214,7 @@ export default function Productos() {
   };
 
   const gananciaCalculada = (Number(form.precio || 0) - Number(form.costo || 0)).toFixed(2);
+  const pasoStock = unidadPermiteDecimal(form.unidadmedida) ? '0.001' : '1';
   const totalPaginas = Math.max(1, Math.ceil(total / limite));
 
   const columnas = [
@@ -460,9 +465,13 @@ export default function Productos() {
               className="form-control form-control-sm"
               value={form.nombre}
               onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+              minLength={3}
               maxLength={200}
+              pattern="[\p{L}\p{M}0-9 .,&()'/+#_-]+"
+              title="Usa de 3 a 200 caracteres, incluye letras y evita repetir una letra cuatro veces seguidas."
               required
             />
+            <div className="form-text small">De 3 a 200 caracteres; debe incluir letras y no repetir letras cuatro veces seguidas.</div>
           </div>
           <div className="col-md-4">
             <label htmlFor="p-codigo" className="form-label small fw-semibold">
@@ -474,8 +483,12 @@ export default function Productos() {
               className="form-control form-control-sm"
               value={form.codigobarras}
               onChange={(e) => setForm({ ...form, codigobarras: e.target.value })}
+              minLength={3}
               maxLength={100}
+              pattern="[A-Za-z0-9_-]{3,100}"
+              title="Usa de 3 a 100 letras, números, guiones o guiones bajos."
             />
+            <div className="form-text small">Opcional; de 3 a 100 letras, números, guiones o guiones bajos.</div>
           </div>
         </div>
 
@@ -536,6 +549,7 @@ export default function Productos() {
               onChange={(e) => setForm({ ...form, unidadmedida: e.target.value })}
               maxLength={30}
             />
+            <div className="form-text small">Pieza, Caja y Paquete usan cantidades enteras; Kg, Litro, Metro y Gramo admiten 3 decimales.</div>
           </div>
         </div>
 
@@ -548,13 +562,14 @@ export default function Productos() {
               id="p-costo"
               type="number"
               step="0.01"
-              min="0"
+              min="0.01"
               max="9999999999.99"
               className="form-control form-control-sm"
               value={form.costo}
               onChange={(e) => setForm({ ...form, costo: e.target.value })}
               required
             />
+            <div className="form-text small">Debe ser mayor que cero y tener hasta 2 decimales.</div>
           </div>
           <div className="col-md-4">
             <label htmlFor="p-precio" className="form-label small fw-semibold">
@@ -564,13 +579,14 @@ export default function Productos() {
               id="p-precio"
               type="number"
               step="0.01"
-              min={Number(form.activo) === 1 ? '0.01' : '0'}
+              min="0.01"
               max="9999999999.99"
               className="form-control form-control-sm"
               value={form.precio}
               onChange={(e) => setForm({ ...form, precio: e.target.value })}
               required
             />
+            <div className="form-text small">Debe ser mayor que cero y tener hasta 2 decimales.</div>
           </div>
           <div className="col-md-4">
             <label htmlFor="p-ganancia" className="form-label small fw-semibold">
@@ -594,13 +610,14 @@ export default function Productos() {
             <input
               id="p-min"
               type="number"
-              step="0.001"
+              step={pasoStock}
               min="0"
               max="999999999.999"
               className="form-control form-control-sm"
               value={form.stockminimo}
               onChange={(e) => setForm({ ...form, stockminimo: e.target.value })}
             />
+            <div className="form-text small">Debe ser entero o usar hasta 3 decimales según la unidad.</div>
           </div>
           <div className="col-md-4">
             <label htmlFor="p-max" className="form-label small fw-semibold">
@@ -609,13 +626,14 @@ export default function Productos() {
             <input
               id="p-max"
               type="number"
-              step="0.001"
-              min="0"
+              step={pasoStock}
+              min={form.stockminimo || '0'}
               max="999999999.999"
               className="form-control form-control-sm"
               value={form.stockmaximo}
               onChange={(e) => setForm({ ...form, stockmaximo: e.target.value })}
             />
+            <div className="form-text small">No puede ser menor que el stock mínimo.</div>
           </div>
           <div className="col-md-4">
             <label htmlFor="p-activo" className="form-label small fw-semibold">

@@ -416,9 +416,13 @@ export default function Usuarios() {
             className="form-control form-control-sm"
             value={formUsuario.nombre}
             onChange={(e) => setFormUsuario({ ...formUsuario, nombre: e.target.value })}
-            maxLength={150}
+            minLength={3}
+            maxLength={120}
+            pattern="[\p{L}\p{M}0-9 .,&()'/+#_-]+"
+            title="Usa de 3 a 120 caracteres e incluye al menos dos letras."
             required
           />
+          <div className="form-text small">De 3 a 120 caracteres, al menos dos letras; evita repetir una letra cuatro veces seguidas.</div>
         </div>
 
         <div className="row g-2 mb-2">
@@ -432,9 +436,13 @@ export default function Usuarios() {
               className="form-control form-control-sm"
               value={formUsuario.usuario}
               onChange={(e) => setFormUsuario({ ...formUsuario, usuario: e.target.value })}
+              minLength={3}
               maxLength={50}
+              pattern="[a-zA-Z0-9._-]{3,50}"
+              title="Usa de 3 a 50 letras, números, punto, guion o guion bajo."
               required
             />
+            <div className="form-text small">De 3 a 50 caracteres: letras, números, punto, guion o guion bajo.</div>
           </div>
           <div className="col-sm-6">
             <label htmlFor="u-correo" className="form-label small fw-semibold">
@@ -447,6 +455,7 @@ export default function Usuarios() {
               value={formUsuario.correo}
               onChange={(e) => setFormUsuario({ ...formUsuario, correo: e.target.value })}
               maxLength={150}
+              title="El correo no debe exceder 150 caracteres."
               required
             />
           </div>
@@ -492,7 +501,7 @@ export default function Usuarios() {
           <label htmlFor="u-clave" className="form-label small fw-semibold">
             {formUsuario.idusuario
               ? 'Nueva contraseña (dejar vacío para conservar actual)'
-              : 'Contraseña (mínimo 8 caracteres, letra y número)'}
+              : 'Contraseña (mínimo 8 caracteres, mayúscula, minúscula y dígito)'}
           </label>
           <input
             id="u-clave"
@@ -500,9 +509,13 @@ export default function Usuarios() {
             className="form-control form-control-sm"
             value={formUsuario.contrasena}
             onChange={(e) => setFormUsuario({ ...formUsuario, contrasena: e.target.value })}
+            minLength={formUsuario.idusuario ? undefined : 8}
             maxLength={72}
+            pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{8,72}"
+            title="Debe tener al menos 8 caracteres, una mayúscula, una minúscula y un dígito."
             required={!formUsuario.idusuario}
           />
+          <div className="form-text small">Al menos 8 caracteres, una mayúscula, una minúscula y un dígito; máximo 72 bytes.</div>
         </div>
       </Formulario>
 
@@ -525,9 +538,13 @@ export default function Usuarios() {
             className="form-control form-control-sm"
             value={formRol.nombre}
             onChange={(e) => setFormRol({ ...formRol, nombre: e.target.value })}
+            minLength={3}
             maxLength={100}
+            pattern="[\p{L}\p{M}0-9 .,&()'/+#_-]+"
+            title="Usa de 3 a 100 caracteres e incluye letras."
             required
           />
+          <div className="form-text small">De 3 a 100 caracteres; debe incluir letras y no repetir letras cuatro veces seguidas.</div>
         </div>
         <div className="mb-1">
           <label htmlFor="r-desc" className="form-label small fw-semibold">

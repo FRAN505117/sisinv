@@ -33,6 +33,7 @@ class UsuariosController
         if (!is_string($contrasena)) {
             Respuesta::error('La contraseña debe ser texto', 422);
         }
+        $this->validarLongitudContrasena($contrasena);
         $errorClave = Usuario::validarContrasena($contrasena);
         if ($errorClave !== null) {
             Respuesta::error($errorClave, 422);
@@ -101,6 +102,7 @@ class UsuariosController
             Respuesta::error('La contraseña debe ser texto', 422);
         }
         if ($claveNueva !== '') {
+            $this->validarLongitudContrasena($claveNueva);
             $errorClave = Usuario::validarContrasena($claveNueva);
             if ($errorClave !== null) {
                 Respuesta::error($errorClave, 422);
@@ -297,10 +299,17 @@ class UsuariosController
         int $minimo = 2
     ): string {
         $texto = Entrada::texto($entrada[$campo] ?? null, $maximo);
-        if ($texto === null || mb_strlen($texto, 'UTF-8') < $minimo) {
-            Respuesta::error("{$etiqueta} debe contener entre {$minimo} y {$maximo} caracteres UTF-8", 422);
+        if ($texto === null || !Entrada::nombreValido($texto, $minimo, $maximo)) {
+            Respuesta::error("{$etiqueta} debe tener entre {$minimo} y {$maximo} caracteres, incluir letras y no repetir letras cuatro veces seguidas", 422);
         }
         return $texto;
+    }
+
+    private function validarLongitudContrasena(string $contrasena): void
+    {
+        if (mb_strlen($contrasena, 'UTF-8') > 128) {
+            Respuesta::error('La contraseña no debe exceder 128 caracteres', 422);
+        }
     }
 
     private function textoOpcional(array $entrada, string $campo, string $etiqueta, int $maximo): ?string
