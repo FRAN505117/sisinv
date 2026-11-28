@@ -1,0 +1,10 @@
+Options -Indexes
+
+<FilesMatch "(?i)^(?:\.env(?:\..*)?|.*\.(?:sql|dump|bak|backup|log|ini|conf|map))$">
+    Require all denied
+</FilesMatch>
+
+RewriteEngine On
+RewriteRule (^|/)\.(?:git|svn|hg)(?:/|$) - [F,NC,L]
+RewriteRule (^|/)\.env(?:\.[^/]+)?$ - [F,NC,L]
+RewriteRule (^|/)[^/]+\.(?:sql|dump|bak|backup|log|ini|conf|map)$ - [F,NC,L]

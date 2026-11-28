@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Dao;
 
 use App\Core\Db;
+use App\Helpers\Entrada;
 use DomainException;
 use PDO;
 use Throwable;
@@ -210,15 +211,18 @@ class MovimientoDAO
                 }
             }
 
-            // Consolidar cantidades si el usuario agregó el mismo producto dos veces
+            // Consolidar cantidades en milésimas enteras para preservar DECIMAL(12,3).
             $consolidadas = [];
             foreach ($lineas as $linea) {
                 $idProd = (int) $linea['idproducto'];
-                $cant = round((float) $linea['cantidad'], 3);
+                $cant = $this->aMiliunidades($linea['cantidad']);
                 if (!isset($consolidadas[$idProd])) {
-                    $consolidadas[$idProd] = 0.0;
+                    $consolidadas[$idProd] = 0;
                 }
-                $consolidadas[$idProd] = round($consolidadas[$idProd] + $cant, 3);
+                $consolidadas[$idProd] += $cant;
+                if ($consolidadas[$idProd] > 999999999999) {
+                    throw new DomainException("La cantidad consolidada del producto {$idProd} excede el máximo permitido");
+                }
             }
             ksort($consolidadas, SORT_NUMERIC);
 
@@ -233,7 +237,7 @@ class MovimientoDAO
                 }
                 $productosInfo[$idProd] = [
                     'nombre' => (string) $prod['nombre'],
-                    'costo' => (float) $prod['costo'],
+                    'costo' => (string) $prod['costo'],
                 ];
             }
 
@@ -267,20 +271,29 @@ class MovimientoDAO
                     ':idalmacen' => $idAlm,
                 ]);
                 $filaStock = $stmtLock->fetch();
-                $stockActual[$clave] = $filaStock ? (float) $filaStock['cantidad'] : 0.0;
+                $stockActual[$clave] = $filaStock ? $this->aMiliunidades($filaStock['cantidad']) : 0;
             }
 
             // Verificar existencias suficientes en salidas y transferencias
             if ($tipo === 'salida' || $tipo === 'transferencia') {
                 foreach ($consolidadas as $idProd => $cantPedida) {
                     $disponible = $stockActual["{$idProd}_{$idAlmacenOrigen}"] ?? 0.0;
-                    if ($disponible + 0.00001 < $cantPedida) {
-                        $dispTxt = $this->formatearNumero($disponible);
-                        $pedTxt = $this->formatearNumero($cantPedida);
+                    if ($disponible < $cantPedida) {
+                        $dispTxt = $this->formatearMiliunidades($disponible);
+                        $pedTxt = $this->formatearMiliunidades($cantPedida);
                         $nombreProd = $productosInfo[$idProd]['nombre'];
                         throw new DomainException(
                             "{$nombreOrigen}: quedan {$dispTxt} de {$nombreProd}, pediste {$pedTxt}"
                         );
+                    }
+                }
+            }
+
+            if ($tipo === 'entrada' || $tipo === 'transferencia') {
+                foreach ($consolidadas as $idProd => $cantidad) {
+                    $actual = $stockActual["{$idProd}_{$idAlmacenDestino}"] ?? 0;
+                    if ($actual + $cantidad > 999999999999) {
+                        throw new DomainException("La existencia resultante del producto {$idProd} excede el máximo permitido");
                     }
                 }
             }
@@ -323,13 +336,13 @@ class MovimientoDAO
                 $stmtDet->execute([
                     ':idmovimiento' => $idMovimiento,
                     ':idproducto' => $idProd,
-                    ':cantidad' => $cant,
+                    ':cantidad' => $this->formatearMiliunidades($cant),
                     ':costo' => $productosInfo[$idProd]['costo'],
                 ]);
 
                 if ($tipo === 'salida' || $tipo === 'transferencia') {
                     $stmtRestar->execute([
-                        ':cantidad' => $cant,
+                        ':cantidad' => $this->formatearMiliunidades($cant),
                         ':idproducto' => $idProd,
                         ':idalmacen' => $idAlmacenOrigen,
                     ]);
@@ -339,8 +352,8 @@ class MovimientoDAO
                     $stmtSumar->execute([
                         ':idproducto' => $idProd,
                         ':idalmacen' => $idAlmacenDestino,
-                        ':cantidad_ins' => $cant,
-                        ':cantidad_upd' => $cant,
+                        ':cantidad_ins' => $this->formatearMiliunidades($cant),
+                        ':cantidad_upd' => $this->formatearMiliunidades($cant),
                     ]);
                 }
             }
@@ -355,9 +368,18 @@ class MovimientoDAO
         }
     }
 
-    private function formatearNumero(float $valor): string
+    private function aMiliunidades(mixed $valor): int
     {
-        $txt = rtrim(rtrim(number_format($valor, 3, '.', ''), '0'), '.');
-        return $txt !== '' ? $txt : '0';
+        $decimal = Entrada::decimal($valor, 3);
+        if ($decimal === null) {
+            throw new DomainException('Cantidad decimal inválida');
+        }
+        [$entero, $fraccion] = explode('.', $decimal);
+        return ((int) $entero * 1000) + (int) $fraccion;
+    }
+
+    private function formatearMiliunidades(int $valor): string
+    {
+        return intdiv($valor, 1000) . '.' . str_pad((string) ($valor % 1000), 3, '0', STR_PAD_LEFT);
     }
 }

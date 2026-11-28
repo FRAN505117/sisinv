@@ -18,6 +18,7 @@ class FtpCliente
     private string $clave;
     private string $raiz;
     private bool $pasivo;
+    private bool $tls;
 
     private const EXTENSIONES_PERMITIDAS = [
         'pdf', 'jpg', 'jpeg', 'png', 'webp',
@@ -29,12 +30,29 @@ class FtpCliente
 
     public function __construct()
     {
+        $entorno = Config::get('APP_ENV', '');
+        if (!in_array($entorno, ['desarrollo', 'produccion'], true)) {
+            throw new RuntimeException('APP_ENV debe ser desarrollo o produccion');
+        }
+
         $this->host = trim(Config::get('FTP_HOST', '127.0.0.1'));
         $this->puerto = (int) Config::get('FTP_PORT', '21');
         $this->usuario = trim(Config::get('FTP_USER', 'sisinv'));
         $this->clave = Config::get('FTP_PASS', '');
-        $this->raiz = $this->normalizarRuta(Config::get('FTP_ROOT', '/'));
+        $raizConfigurada = Config::get('FTP_ROOT', '/');
+        if (!is_string($raizConfigurada) || trim($raizConfigurada) === '') {
+            throw new RuntimeException('FTP_ROOT debe contener una raíz remota configurada');
+        }
+        $this->raiz = $this->normalizarRuta($raizConfigurada, true);
         $this->pasivo = strtolower(trim(Config::get('FTP_PASIVO', 'true'))) !== 'false';
+        $tls = strtolower(trim(Config::get('FTP_TLS', 'false')));
+        if (!in_array($tls, ['true', 'false'], true)) {
+            throw new RuntimeException('FTP_TLS debe ser true o false');
+        }
+        $this->tls = $tls === 'true';
+        if ($entorno === 'produccion' && !$this->tls) {
+            throw new RuntimeException('La configuración de producción requiere FTPS con FTP_TLS=true');
+        }
     }
 
     public function __destruct()
@@ -52,17 +70,23 @@ class FtpCliente
             throw new RuntimeException('La extensión PHP ext-ftp no está habilitada en php.ini');
         }
 
-        $conn = @ftp_connect($this->host, $this->puerto, 8);
+        if ($this->tls && !function_exists('ftp_ssl_connect')) {
+            throw new RuntimeException('La extensión PHP ext-ftp no admite FTPS en esta instalación');
+        }
+
+        $conn = $this->tls
+            ? @ftp_ssl_connect($this->host, $this->puerto, 8)
+            : @ftp_connect($this->host, $this->puerto, 8);
         if ($conn === false) {
             throw new RuntimeException(
-                "No se pudo conectar con FileZilla Server en {$this->host}:{$this->puerto}. Verifica que el servicio esté activo."
+                "No se pudo conectar con el servidor FTP en {$this->host}:{$this->puerto}. Verifica que el servicio esté activo y que el transporte esté configurado."
             );
         }
 
         if (!@ftp_login($conn, $this->usuario, $this->clave)) {
             @ftp_close($conn);
             throw new RuntimeException(
-                "Credenciales FTP rechazadas para el usuario '{$this->usuario}'. Revisa FTP_USER y FTP_PASS en api/.env."
+                'El servidor FTP rechazó la autenticación; revisa la configuración local.'
             );
         }
 
@@ -95,9 +119,9 @@ class FtpCliente
 
     public function listar(string $rutaRelativa = '', bool $crearSiNoExiste = false): array
     {
-        $this->conectar();
         $rutaLimpia = $this->normalizarRuta($rutaRelativa);
         $rutaRemota = $this->resolverRutaRemota($rutaLimpia);
+        $this->conectar();
 
         if ($crearSiNoExiste && $rutaLimpia !== '') {
             $this->asegurarDirectorio($rutaLimpia);
@@ -158,7 +182,6 @@ class FtpCliente
 
     public function crearCarpeta(string $rutaPadre, string $nombreCarpeta): string
     {
-        $this->conectar();
         $padreLimpio = $this->normalizarRuta($rutaPadre);
         $nombreLimpio = $this->sanitizarNombre($nombreCarpeta);
 
@@ -168,6 +191,7 @@ class FtpCliente
 
         $rutaNueva = $padreLimpio !== '' ? "{$padreLimpio}/{$nombreLimpio}" : $nombreLimpio;
         $remota = $this->resolverRutaRemota($rutaNueva);
+        $this->conectar();
 
         if (@ftp_chdir($this->conn, $remota)) {
             throw new DomainException("Ya existe una carpeta llamada '{$nombreLimpio}' en esta ubicación");
@@ -182,8 +206,6 @@ class FtpCliente
 
     public function subirArchivo(string $rutaDestino, string $archivoTemporal, string $nombreOriginal): array
     {
-        $this->conectar();
-
         if (!is_uploaded_file($archivoTemporal) && !is_file($archivoTemporal)) {
             throw new DomainException('No se recibió un archivo válido para subir');
         }
@@ -215,6 +237,7 @@ class FtpCliente
 
         $rutaArchivo = $carpetaLimpia !== '' ? "{$carpetaLimpia}/{$nombreLimpio}" : $nombreLimpio;
         $remota = $this->resolverRutaRemota($rutaArchivo);
+        $this->conectar();
 
         if (!@ftp_put($this->conn, $remota, $archivoTemporal, FTP_BINARY)) {
             throw new RuntimeException("Error al transferir '{$nombreLimpio}' hacia FileZilla Server");
@@ -229,13 +252,13 @@ class FtpCliente
 
     public function obtenerContenidoArchivo(string $rutaArchivo): array
     {
-        $this->conectar();
         $rutaLimpia = $this->normalizarRuta($rutaArchivo);
         if ($rutaLimpia === '') {
             throw new DomainException('Ruta de archivo inválida');
         }
 
         $remota = $this->resolverRutaRemota($rutaLimpia);
+        $this->conectar();
         $stream = fopen('php://temp', 'r+');
         if ($stream === false) {
             throw new RuntimeException('No se pudo abrir flujo temporal para la descarga');
@@ -262,7 +285,6 @@ class FtpCliente
 
     public function renombrar(string $rutaActual, string $nuevoNombre): string
     {
-        $this->conectar();
         $actualLimpia = $this->normalizarRuta($rutaActual);
         if ($actualLimpia === '') {
             throw new DomainException('Elemento a renombrar inválido');
@@ -280,6 +302,7 @@ class FtpCliente
 
         $remotaActual = $this->resolverRutaRemota($actualLimpia);
         $remotaNueva = $this->resolverRutaRemota($nuevaRuta);
+        $this->conectar();
 
         if (!@ftp_rename($this->conn, $remotaActual, $remotaNueva)) {
             throw new DomainException('No se pudo renombrar el elemento (verifica que el destino no exista)');
@@ -290,13 +313,13 @@ class FtpCliente
 
     public function eliminar(string $ruta, string $tipo): void
     {
-        $this->conectar();
         $rutaLimpia = $this->normalizarRuta($ruta);
         if ($rutaLimpia === '') {
             throw new DomainException('No se puede eliminar el directorio raíz');
         }
 
         $remota = $this->resolverRutaRemota($rutaLimpia);
+        $this->conectar();
 
         if ($tipo === 'carpeta') {
             if (!@ftp_rmdir($this->conn, $remota)) {
@@ -324,9 +347,16 @@ class FtpCliente
         }
     }
 
-    private function normalizarRuta(string $ruta): string
+    private function normalizarRuta(string $ruta, bool $esConfiguracion = false): string
     {
-        $limpia = str_replace(["\0", '\\'], ['', '/'], trim($ruta));
+        $limpia = trim($ruta);
+        if (str_contains($limpia, "\0")) {
+            throw new DomainException('Ruta no permitida por seguridad');
+        }
+        if (!$esConfiguracion && preg_match('/^(?:[\/\\\\]|[A-Za-z]:)/', $limpia)) {
+            throw new DomainException('Las rutas FTP deben ser relativas a FTP_ROOT');
+        }
+        $limpia = str_replace('\\', '/', $limpia);
         $partes = explode('/', $limpia);
         $seguras = [];
 

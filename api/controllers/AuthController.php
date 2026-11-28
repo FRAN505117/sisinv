@@ -8,6 +8,7 @@ use App\Core\Config;
 use App\Dao\UsuarioDAO;
 use App\Helpers\Cookie;
 use App\Helpers\Correo;
+use App\Helpers\Entrada;
 use App\Helpers\Respuesta;
 use App\Helpers\Sesion;
 use App\Models\Usuario;
@@ -17,10 +18,18 @@ class AuthController
 {
     public function login(): void
     {
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
-        $credencial = trim((string) ($entrada['usuario'] ?? ''));
-        $contrasena = (string) ($entrada['contrasena'] ?? '');
-        $recordar = !empty($entrada['recordar']);
+        $entrada = Entrada::json();
+        $credencial = Entrada::texto($entrada['usuario'] ?? null, 150);
+        $contrasena = $entrada['contrasena'] ?? null;
+        $recordarRaw = array_key_exists('recordar', $entrada) ? $entrada['recordar'] : false;
+        if ($credencial === null || !is_string($contrasena)) {
+            Respuesta::error('El usuario y la contraseña deben ser texto válido', 422);
+        }
+        if (!in_array($recordarRaw, [true, false, 0, 1, '0', '1'], true)) {
+            Respuesta::error('El campo recordar debe ser booleano', 422);
+        }
+        $credencial = trim($credencial);
+        $recordar = in_array($recordarRaw, [true, 1, '1'], true);
 
         if ($credencial === '' || $contrasena === '') {
             Respuesta::error('Ingresa tu usuario y contraseña', 422);
@@ -71,10 +80,10 @@ class AuthController
 
     public function olvide(): void
     {
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
-        $correo = trim((string) ($entrada['correo'] ?? ''));
+        $entrada = Entrada::json();
+        $correo = Entrada::texto($entrada['correo'] ?? null, 150);
 
-        if ($correo === '' || !filter_var($correo, FILTER_VALIDATE_EMAIL)) {
+        if ($correo === null || $correo === '' || !filter_var($correo, FILTER_VALIDATE_EMAIL)) {
             Respuesta::error('Ingresa un correo electrónico válido', 422);
         }
 
@@ -107,11 +116,11 @@ class AuthController
 
     public function restablecer(): void
     {
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
-        $token = trim((string) ($entrada['token'] ?? ''));
-        $nueva = (string) ($entrada['contrasena'] ?? '');
+        $entrada = Entrada::json();
+        $token = Entrada::texto($entrada['token'] ?? null, 128);
+        $nueva = $entrada['contrasena'] ?? null;
 
-        if ($token === '') {
+        if ($token === null || $token === '' || !is_string($nueva)) {
             Respuesta::error('El token de recuperación es obligatorio', 422);
         }
 
@@ -140,11 +149,11 @@ class AuthController
             Respuesta::error('Sesión no iniciada', 401);
         }
 
-        $entrada = json_decode((string) file_get_contents('php://input'), true) ?? [];
-        $actual = (string) ($entrada['actual'] ?? '');
-        $nueva = (string) ($entrada['nueva'] ?? '');
+        $entrada = Entrada::json();
+        $actual = $entrada['actual'] ?? null;
+        $nueva = $entrada['nueva'] ?? null;
 
-        if ($actual === '') {
+        if (!is_string($actual) || !is_string($nueva) || $actual === '') {
             Respuesta::error('Ingresa tu contraseña actual', 422);
         }
 

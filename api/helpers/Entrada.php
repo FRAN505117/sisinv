@@ -1,0 +1,77 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Helpers;
+
+class Entrada
+{
+    public static function json(): array
+    {
+        $contenido = file_get_contents('php://input');
+        $entrada = $contenido === false ? null : json_decode($contenido);
+
+        if (json_last_error() !== JSON_ERROR_NONE || !is_object($entrada)) {
+            Respuesta::error('El cuerpo debe ser un objeto JSON válido', 400);
+        }
+
+        return json_decode($contenido, true);
+    }
+
+    public static function enteroPositivo(mixed $valor): ?int
+    {
+        if (!is_int($valor) && (!is_string($valor) || !preg_match('/^\d+$/D', $valor))) {
+            return null;
+        }
+
+        $texto = (string) $valor;
+        $entero = filter_var($texto, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        return $entero === false ? null : $entero;
+    }
+
+    public static function decimal(mixed $valor, int $escala, bool $permitirNegativo = false): ?string
+    {
+        if (is_float($valor)) {
+            if (!is_finite($valor)) {
+                return null;
+            }
+            $valor = json_encode($valor, JSON_PRESERVE_ZERO_FRACTION);
+        } elseif (!is_int($valor) && !is_string($valor)) {
+            return null;
+        }
+
+        $texto = trim((string) $valor);
+        $signo = '';
+        if ($permitirNegativo && str_starts_with($texto, '-')) {
+            $signo = '-';
+            $texto = substr($texto, 1);
+        }
+
+        if (!preg_match('/^\d+(?:\.\d+)?$/D', $texto)) {
+            return null;
+        }
+
+        [$entero, $fraccion] = array_pad(explode('.', $texto, 2), 2, '');
+        $entero = ltrim($entero, '0');
+        $entero = $entero === '' ? '0' : $entero;
+        if (strlen($entero) > 12 - $escala || strlen($fraccion) > $escala) {
+            return null;
+        }
+
+        $fraccion = str_pad($fraccion, $escala, '0');
+        return $signo . $entero . ($escala > 0 ? '.' . $fraccion : '');
+    }
+
+    public static function texto(mixed $valor, int $maximo): ?string
+    {
+        if (!is_string($valor) || !preg_match('//u', $valor)) {
+            return null;
+        }
+
+        $texto = trim($valor);
+        if (mb_strlen($texto, 'UTF-8') > $maximo) {
+            return null;
+        }
+        return $texto;
+    }
+}

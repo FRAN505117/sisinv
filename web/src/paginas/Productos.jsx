@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
+import EncabezadoVista from '../componentes/EncabezadoVista';
 import Formulario from '../componentes/Formulario';
 import Tabla from '../componentes/Tabla';
 
@@ -49,8 +50,8 @@ export default function Productos() {
     nombre: '',
     codigobarras: '',
     unidadmedida: 'Pieza',
-    costo: '0',
-    precio: '0',
+    costo: '',
+    precio: '',
     stockminimo: '0',
     stockmaximo: '0',
     activo: 1,
@@ -130,8 +131,8 @@ export default function Productos() {
       nombre: '',
       codigobarras: '',
       unidadmedida: 'Pieza',
-      costo: '0.00',
-      precio: '0.00',
+      costo: '',
+      precio: '',
       stockminimo: '5',
       stockmaximo: '50',
       activo: 1,
@@ -256,8 +257,8 @@ export default function Productos() {
         <div>
           <span className="fw-semibold">{formatoCantidad(p.stocktotal)}</span>
           {p.almacenesbajo > 0 && (
-            <div>
-              <span className="badge text-bg-warning">
+            <div className="mt-1">
+              <span className="sisinv-badge sisinv-badge-aviso">
                 Bajo mínimo ({p.almacenesbajo} alm.)
               </span>
             </div>
@@ -270,30 +271,27 @@ export default function Productos() {
       titulo: 'Estado',
       render: (p) =>
         p.activo === 1 ? (
-          <span className="badge text-bg-success">Activo</span>
+          <span className="sisinv-badge sisinv-badge-exito">Activo</span>
         ) : (
-          <span className="badge text-bg-secondary">Inactivo</span>
+          <span className="sisinv-badge sisinv-badge-neutro">Inactivo</span>
         ),
     },
   ];
 
   return (
     <div>
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-          <h1 className="h4 fw-bold mb-1">Productos</h1>
-          <p className="text-muted small mb-0">
-            Catálogo de artículos, precios y existencias calculadas por almacén ({total} registros)
-          </p>
-        </div>
-
-        {puedeEditar && (
-          <button type="button" className="btn btn-primary btn-sm" onClick={abrirNuevo}>
-            <i className="bi bi-plus-lg me-1" />
-            Nuevo producto
-          </button>
-        )}
-      </div>
+      <EncabezadoVista
+        titulo="Productos"
+        descripcion={`Catálogo de artículos, precios y existencias calculadas por almacén (${total} registros)`}
+        acciones={
+          puedeEditar ? (
+            <button type="button" className="btn btn-primary btn-sm" onClick={abrirNuevo}>
+              <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+              Nuevo producto
+            </button>
+          ) : null
+        }
+      />
 
       {mensaje && (
         <div className="alert alert-success py-2 small d-flex justify-content-between align-items-center">
@@ -462,6 +460,7 @@ export default function Productos() {
               className="form-control form-control-sm"
               value={form.nombre}
               onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+              maxLength={200}
               required
             />
           </div>
@@ -475,6 +474,7 @@ export default function Productos() {
               className="form-control form-control-sm"
               value={form.codigobarras}
               onChange={(e) => setForm({ ...form, codigobarras: e.target.value })}
+              maxLength={100}
             />
           </div>
         </div>
@@ -534,6 +534,7 @@ export default function Productos() {
               placeholder="Pieza, Kg..."
               value={form.unidadmedida}
               onChange={(e) => setForm({ ...form, unidadmedida: e.target.value })}
+              maxLength={30}
             />
           </div>
         </div>
@@ -548,6 +549,7 @@ export default function Productos() {
               type="number"
               step="0.01"
               min="0"
+              max="9999999999.99"
               className="form-control form-control-sm"
               value={form.costo}
               onChange={(e) => setForm({ ...form, costo: e.target.value })}
@@ -562,7 +564,8 @@ export default function Productos() {
               id="p-precio"
               type="number"
               step="0.01"
-              min="0"
+              min={Number(form.activo) === 1 ? '0.01' : '0'}
+              max="9999999999.99"
               className="form-control form-control-sm"
               value={form.precio}
               onChange={(e) => setForm({ ...form, precio: e.target.value })}
@@ -576,7 +579,7 @@ export default function Productos() {
             <input
               id="p-ganancia"
               type="text"
-              className="form-control form-control-sm bg-light"
+              className="form-control form-control-sm sisinv-campo-lectura sisinv-tabular"
               value={gananciaCalculada}
               readOnly
             />
@@ -593,6 +596,7 @@ export default function Productos() {
               type="number"
               step="0.001"
               min="0"
+              max="999999999.999"
               className="form-control form-control-sm"
               value={form.stockminimo}
               onChange={(e) => setForm({ ...form, stockminimo: e.target.value })}
@@ -607,6 +611,7 @@ export default function Productos() {
               type="number"
               step="0.001"
               min="0"
+              max="999999999.999"
               className="form-control form-control-sm"
               value={form.stockmaximo}
               onChange={(e) => setForm({ ...form, stockmaximo: e.target.value })}
@@ -671,59 +676,61 @@ export default function Productos() {
                         </div>
                       </div>
 
-                      <table className="table table-sm table-bordered align-middle mb-0">
-                        <thead className="table-light">
-                          <tr>
-                            <th>Almacén</th>
-                            <th className="text-end">Existencia</th>
-                            <th>Estado</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {detalleStock.existencias.map((ex) => {
-                            const bajo =
-                              ex.activo === 1 &&
-                              detalleStock.producto.stockminimo > 0 &&
-                              ex.cantidad < detalleStock.producto.stockminimo;
-                            return (
-                              <tr key={ex.idalmacen}>
-                                <td>
-                                  <div>{ex.almacen}</div>
-                                  {ex.ubicacion && (
-                                    <div className="small text-muted">{ex.ubicacion}</div>
-                                  )}
-                                </td>
-                                <td className="text-end fw-semibold">
-                                  {formatoCantidad(ex.cantidad)}
-                                </td>
-                                <td>
-                                  {ex.activo !== 1 ? (
-                                    <span className="badge text-bg-secondary">Inactivo</span>
-                                  ) : bajo ? (
-                                    <span className="badge text-bg-warning">Bajo mínimo</span>
-                                  ) : (
-                                    <span className="badge text-bg-success">Normal</span>
-                                  )}
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                        <tfoot className="table-light">
-                          <tr>
-                            <th>Total en inventario</th>
-                            <th className="text-end">
-                              {formatoCantidad(
-                                detalleStock.existencias.reduce(
-                                  (acc, item) => acc + Number(item.cantidad || 0),
-                                  0
-                                )
-                              )}
-                            </th>
-                            <th />
-                          </tr>
-                        </tfoot>
-                      </table>
+                      <div className="table-responsive">
+                        <table className="table table-sm table-bordered align-middle mb-0">
+                          <thead>
+                            <tr>
+                              <th>Almacén</th>
+                              <th className="text-end">Existencia</th>
+                              <th>Estado</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {detalleStock.existencias.map((ex) => {
+                              const bajo =
+                                ex.activo === 1 &&
+                                detalleStock.producto.stockminimo > 0 &&
+                                ex.cantidad < detalleStock.producto.stockminimo;
+                              return (
+                                <tr key={ex.idalmacen}>
+                                  <td>
+                                    <div>{ex.almacen}</div>
+                                    {ex.ubicacion && (
+                                      <div className="small text-muted">{ex.ubicacion}</div>
+                                    )}
+                                  </td>
+                                  <td className="text-end fw-semibold">
+                                    {formatoCantidad(ex.cantidad)}
+                                  </td>
+                                  <td>
+                                    {ex.activo !== 1 ? (
+                                      <span className="sisinv-badge sisinv-badge-neutro">Inactivo</span>
+                                    ) : bajo ? (
+                                      <span className="sisinv-badge sisinv-badge-aviso">Bajo mínimo</span>
+                                    ) : (
+                                      <span className="sisinv-badge sisinv-badge-exito">Normal</span>
+                                    )}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                          <tfoot>
+                            <tr>
+                              <th>Total en inventario</th>
+                              <th className="text-end">
+                                {formatoCantidad(
+                                  detalleStock.existencias.reduce(
+                                    (acc, item) => acc + Number(item.cantidad || 0),
+                                    0
+                                  )
+                                )}
+                              </th>
+                              <th />
+                            </tr>
+                          </tfoot>
+                        </table>
+                      </div>
                     </>
                   )}
                 </div>

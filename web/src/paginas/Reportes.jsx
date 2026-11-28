@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api';
+import EncabezadoVista from '../componentes/EncabezadoVista';
 import Tabla from '../componentes/Tabla';
 
 const API_BASE = import.meta.env.VITE_API_URL || '/api';
@@ -145,9 +146,9 @@ export default function Reportes() {
       titulo: 'Estado',
       render: (f) =>
         f.esbajo ? (
-          <span className="badge text-bg-warning">Bajo mínimo</span>
+          <span className="sisinv-badge sisinv-badge-aviso">Bajo mínimo</span>
         ) : (
-          <span className="badge text-bg-success">Normal</span>
+          <span className="sisinv-badge sisinv-badge-exito">Normal</span>
         ),
     },
     {
@@ -180,11 +181,11 @@ export default function Reportes() {
       titulo: 'Tipo',
       render: (f) =>
         f.tipo === 'entrada' ? (
-          <span className="badge text-bg-success">Entrada</span>
+          <span className="sisinv-badge sisinv-badge-exito">Entrada</span>
         ) : f.tipo === 'salida' ? (
-          <span className="badge text-bg-danger">Salida</span>
+          <span className="sisinv-badge sisinv-badge-peligro">Salida</span>
         ) : (
-          <span className="badge text-bg-warning">Transferencia</span>
+          <span className="sisinv-badge sisinv-badge-aviso">Transferencia</span>
         ),
     },
     {
@@ -272,35 +273,32 @@ export default function Reportes() {
 
   return (
     <div>
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-          <h1 className="h4 fw-bold mb-1">Reportes y exportación</h1>
-          <p className="text-muted small mb-0">
-            Consulta previa y descarga en formato PDF (Dompdf) o Excel .xlsx (PhpSpreadsheet)
-          </p>
-        </div>
-
-        <div className="d-flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-danger btn-sm"
-            disabled={cargando}
-            onClick={() => exportarArchivo('pdf')}
-          >
-            <i className="bi bi-file-earmark-pdf me-1" />
-            Exportar PDF
-          </button>
-          <button
-            type="button"
-            className="btn btn-success btn-sm"
-            disabled={cargando}
-            onClick={() => exportarArchivo('xlsx')}
-          >
-            <i className="bi bi-file-earmark-excel me-1" />
-            Exportar Excel
-          </button>
-        </div>
-      </div>
+      <EncabezadoVista
+        titulo="Reportes y exportación"
+        descripcion="Consulta previa y descarga en formato PDF (Dompdf) o Excel .xlsx (PhpSpreadsheet)"
+        acciones={
+          <>
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              disabled={cargando}
+              onClick={() => exportarArchivo('pdf')}
+            >
+              <i className="bi bi-file-earmark-pdf me-1" aria-hidden="true" />
+              Exportar PDF
+            </button>
+            <button
+              type="button"
+              className="btn btn-success btn-sm"
+              disabled={cargando}
+              onClick={() => exportarArchivo('xlsx')}
+            >
+              <i className="bi bi-file-earmark-excel me-1" aria-hidden="true" />
+              Exportar Excel
+            </button>
+          </>
+        }
+      />
 
       {/* Selector de tipo de reporte */}
       <ul className="nav nav-tabs mb-3">
@@ -453,24 +451,24 @@ export default function Reportes() {
       {/* Tarjetas de totales */}
       <div className="row g-2 mb-3 small">
         <div className="col-sm-4">
-          <div className="sisinv-card p-2 px-3">
-            <span className="text-muted">Registros incluidos:</span>{' '}
-            <strong>{totales.registros ?? 0}</strong>
+          <div className="sisinv-card p-2 px-3 d-flex justify-content-between align-items-center gap-2">
+            <span className="text-muted">Registros incluidos:</span>
+            <strong className="sisinv-tabular">{totales.registros ?? 0}</strong>
           </div>
         </div>
 
         {tipoReporte === 'existencias' && (
           <>
             <div className="col-sm-4">
-              <div className="sisinv-card p-2 px-3">
-                <span className="text-muted">Valor total costo:</span>{' '}
-                <strong>{formatoMoneda(totales.valorcosto)}</strong>
+              <div className="sisinv-card p-2 px-3 d-flex justify-content-between align-items-center gap-2">
+                <span className="text-muted">Valor total costo:</span>
+                <strong className="sisinv-tabular">{formatoMoneda(totales.valorcosto)}</strong>
               </div>
             </div>
             <div className="col-sm-4">
-              <div className="sisinv-card p-2 px-3">
-                <span className="text-muted">Valor total venta:</span>{' '}
-                <strong className="text-success">{formatoMoneda(totales.valorventa)}</strong>
+              <div className="sisinv-card p-2 px-3 d-flex justify-content-between align-items-center gap-2">
+                <span className="text-muted">Valor total venta:</span>
+                <strong className="text-success sisinv-tabular">{formatoMoneda(totales.valorventa)}</strong>
               </div>
             </div>
           </>
@@ -479,15 +477,15 @@ export default function Reportes() {
         {tipoReporte === 'movimientos' && (
           <>
             <div className="col-sm-4">
-              <div className="sisinv-card p-2 px-3">
-                <span className="text-muted">Unidades movilizadas:</span>{' '}
-                <strong>{formatoCantidad(totales.unidades)}</strong>
+              <div className="sisinv-card p-2 px-3 d-flex justify-content-between align-items-center gap-2">
+                <span className="text-muted">Unidades movilizadas:</span>
+                <strong className="sisinv-tabular">{formatoCantidad(totales.unidades)}</strong>
               </div>
             </div>
             <div className="col-sm-4">
-              <div className="sisinv-card p-2 px-3">
-                <span className="text-muted">Importe total a costo:</span>{' '}
-                <strong>{formatoMoneda(totales.valorcosto)}</strong>
+              <div className="sisinv-card p-2 px-3 d-flex justify-content-between align-items-center gap-2">
+                <span className="text-muted">Importe total a costo:</span>
+                <strong className="sisinv-tabular">{formatoMoneda(totales.valorcosto)}</strong>
               </div>
             </div>
           </>
@@ -496,15 +494,17 @@ export default function Reportes() {
         {tipoReporte === 'bajostock' && (
           <>
             <div className="col-sm-4">
-              <div className="sisinv-card p-2 px-3">
-                <span className="text-muted">Unidades sugeridas pedir:</span>{' '}
-                <strong>{formatoCantidad(totales.sugerido)}</strong>
+              <div className="sisinv-card p-2 px-3 d-flex justify-content-between align-items-center gap-2">
+                <span className="text-muted">Unidades sugeridas pedir:</span>
+                <strong className="sisinv-tabular">{formatoCantidad(totales.sugerido)}</strong>
               </div>
             </div>
             <div className="col-sm-4">
-              <div className="sisinv-card p-2 px-3">
-                <span className="text-muted">Inversión estimada:</span>{' '}
-                <strong className="text-primary">{formatoMoneda(totales.inversion)}</strong>
+              <div className="sisinv-card p-2 px-3 d-flex justify-content-between align-items-center gap-2">
+                <span className="text-muted">Inversión estimada:</span>
+                <strong className="sisinv-tabular" style={{ color: 'var(--sisinv-acento)' }}>
+                  {formatoMoneda(totales.inversion)}
+                </strong>
               </div>
             </div>
           </>
